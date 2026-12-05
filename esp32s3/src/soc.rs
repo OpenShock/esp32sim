@@ -321,6 +321,7 @@ impl esp_soc::SocBus for SocBus {
     fn audio_frames(&self) -> u64 { self.periph.audio().frames_out }
     fn keep_audio(&mut self) { self.periph.i2s0.keep_pcm = true; self.periph.i2s1.keep_pcm = true; }
     fn camera_frames(&self) -> u64 { self.periph.lcd_cam.frames }
+    fn rmt_log(&self) -> Option<&esp_soc::rmt_log::RmtLog> { Some(&self.rmt_log) }
     fn irq_sources_of(&self, core: usize, line: u32) -> Vec<usize> { (0..NUM_SOURCES).filter(|&s| self.periph.intmatrix.map[core][s] == line).collect() }
     /// The card answers on the slot whose clock the firmware routes to a pad (`Peripherals::sd_routes`).
     /// The SD bus takes no time: the S3's SDMMC clock tree is not decoded, so `--sd-timing` is refused.

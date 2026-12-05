@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Embedding the virtual OpenShock hub</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 20px; background: #0b0d10; color: #e6e9ef; }
+  iframe { width: 100%; height: 560px; border: 1px solid #262b36; border-radius: 8px; }
+  .row { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+  button, input { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid #262b36; background: #171a21; color: inherit; }
+  pre { background: #171a21; padding: 10px; border-radius: 6px; max-height: 200px; overflow: auto; font-size: 12px; }
+  code { color: #b5a6ff; }
+</style>
+</head>
+<body>
+<h1>Embedding the virtual hub</h1>
+<p>The hub runs in an iframe on its own origin. The parent page and the hub talk with <code>postMessage</code>; every
+  message is an object with <code>ns: 'openshock-sim'</code> and a <code>type</code>.</p>
+<ul>
+  <li>The hub posts <code>hello</code> when it loads. The parent answers with any message (<code>hello</code>), from an origin the
+    hub allows (openshock.app and its subdomains, local.openshock.app, localhost); the hub then replies <code>ready</code>
+    and sends its events to that origin only.</li>
+  <li>Parent to hub: <code>{type: 'serial', line}</code> types a console line; <code>{type: 'estop', pressed}</code> holds or releases the E-Stop.</li>
+  <li>Hub to parent: <code>status</code> {status}, <code>serial</code> {data}, <code>rf</code> {pin, command} (a decoded frame, or null),
+    <code>leds</code> {leds: [[r,g,b], ...]}, <code>estop</code> {pressed}.</li>
+  <li>Query string: <code>?hub=core-v2</code> picks <code>hubs/core-v2.json</code>; <code>?console=0</code> hides the console.</li>
+</ul>
+<div class="row">
+  <button id="vibrate">Vibrate 30% for 1 s</button>
+  <button id="shock">Shock 10% for 0.5 s (petrainer)</button>
+  <button id="estop">Hold E-Stop 2 s</button>
+  <input id="line" placeholder="console line" size="40"><button id="send">Send</button>
+</div>
+<iframe id="hub" title="Virtual OpenShock hub"></iframe>
+<h2>Events from the hub</h2>
+<pre id="log"></pre>
+<script>
+  // The hub on another origin: 127.0.0.1 when this page is opened on localhost, and the reverse.
+  const other = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+  const hubUrl = new URL(location.pathname.replace(/[^/]*$/, 'embed.html'), `${location.protocol}//${other}:${location.port}`);
+  const hubOrigin = hubUrl.origin;
+  const frame = document.getElementById('hub');
+  frame.src = hubUrl.href;
+  const log = (s) => { const el = document.getElementById('log'); el.textContent += s + '\n'; el.scrollTop = el.scrollHeight; };
+  const post = (type, data = {}) => frame.contentWindow.postMessage({ ns: 'openshock-sim', type, ...data }, hubOrigin);
+  window.received = [];
+  addEventListener('message', (e) => {
+    if (e.origin !== hubOrigin || e.source !== frame.contentWindow || e.data?.ns !== 'openshock-sim') return;
+    const { type, ...rest } = e.data;
+    window.received.push(e.data);
+    if (type === 'hello') post('hello');
+    if (type === 'serial') return;   // chatty: the console is in the frame
+    if (type === 'leds') return;
+    log(`${type} ${JSON.stringify(rest)}`);
+  });
+  frame.addEventListener('load', () => post('hello'));
+  const rf = (cmd) => post('serial', { line: 'rftransmit ' + JSON.stringify(cmd) });
+  document.getElementById('vibrate').onclick = () => rf({ model: 'caixianlin', id: 12345, type: 'vibrate', intensity: 30, durationMs: 1000 });
+  document.getElementById('shock').onclick = () => rf({ model: 'petrainer', id: 4321, type: 'shock', intensity: 10, durationMs: 500 });
+  document.getElementById('estop').onclick = () => { post('estop', { pressed: true }); setTimeout(() => post('estop', { pressed: false }), 2000); };
+  document.getElementById('send').onclick = () => post('serial', { line: document.getElementById('line').value });
+</script>
+</body>
+</html>

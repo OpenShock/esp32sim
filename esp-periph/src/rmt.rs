@@ -28,6 +28,20 @@ pub const RMT_MEM_WORDS: usize = 48;
 /// completes and raises its interrupt, but does not reach the board: a truncated frame would
 /// light the wrong LEDs.
 pub const MAX_FRAME_BITS: usize = 24 * 4096;
+/// Longest transmission kept as raw symbols (`Rmt::done_raw`), for boards that decode pulse
+/// timings rather than WS2812 bits (an OOK radio, an IR remote). A longer one is not kept.
+pub const MAX_RAW_SYMBOLS: usize = 2048;
+/// Completed raw transmissions waiting for the bus; past this the oldest is dropped, so a chip
+/// whose bus never takes them keeps bounded memory.
+pub const MAX_RAW_FRAMES: usize = 16;
+/// One completed transmission as the RMT memory held it: each word two (duration, level) halves.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RawFrame {
+    pub channel: usize,
+    /// The channel's clock divider (`DIV_CNT`, 0 read as 256) when the frame ended.
+    pub div: u32,
+    pub symbols: Vec<u32>,
+}
 #[derive(Clone, Default)]
 pub struct RmtTxCh {
     pub conf0: u32, pub tx_lim: u32, pub carrier: u32,
@@ -38,6 +52,8 @@ pub struct RmtTxCh {
     loop_count: u32,
     pub acc_cycles: i64,
     pub bits: Vec<bool>,
+    /// The raw symbols of the frame in progress, up to `MAX_RAW_SYMBOLS` + 1.
+    pub syms: Vec<u32>,
 }
 pub struct Rmt {
     pub ch: [RmtTxCh; 4],
@@ -46,6 +62,8 @@ pub struct Rmt {
     ram: RegRam,
     /// completed transmissions: (channel, bits)
     pub done: Vec<(usize, Vec<bool>)>,
+    /// The same transmissions as raw symbols, the most recent `MAX_RAW_FRAMES`.
+    pub done_raw: VecDeque<RawFrame>,
     pub tx_count: u64,
     /// S3 TX3 DMA symbols staged at MMIO boundaries; allocated on first use. It takes the
     /// slot of the former `i64` clock ratio (now a `u8` after `running`), so `Rmt` keeps its layout.
@@ -54,7 +72,7 @@ pub struct Rmt {
     cpu_per_apb: u8,
 }
 impl Rmt {
-    pub fn new(cpu_hz: u64) -> Self { Rmt { running: 0, dma_fifo: None, cpu_per_apb: u8::try_from(cpu_hz / crate::APB_HZ).expect("CPU clock ratio fits u8"), ch: Default::default(), mem: [0; RMT_MEM_WORDS * 8], int_raw: 0, int_ena: 0, sys_conf: 0, ram: RegRam::new(), done: Vec::new(), tx_count: 0 } }
+    pub fn new(cpu_hz: u64) -> Self { Rmt { running: 0, dma_fifo: None, cpu_per_apb: u8::try_from(cpu_hz / crate::APB_HZ).expect("CPU clock ratio fits u8"), ch: Default::default(), mem: [0; RMT_MEM_WORDS * 8], int_raw: 0, int_ena: 0, sys_conf: 0, ram: RegRam::new(), done: Vec::new(), done_raw: VecDeque::new(), tx_count: 0 } }
     pub fn is_running(&self) -> bool { self.running != 0 }
     pub fn irq(&self) -> bool { self.int_raw & self.int_ena != 0 }
     pub fn read(&self, off: u32) -> u32 {
@@ -79,7 +97,7 @@ impl Rmt {
                 c.conf0 = v & !(1 << 7);   // TX_STOP is a command, not state: a read-modify-write after a stop must not stop the next start
                 if v & (1 << 2) != 0 { c.wr = 0; }                          // APB_MEM_RST
                 if v & (1 << 1) != 0 { c.rd = 0; c.mem_empty = false; c.end_pending = false; }      // MEM_RD_RST
-                if v & (1 << 0) != 0 { c.running = true; c.rd = 0; c.mem_empty = false; c.end_pending = false; c.since_thr = 0; c.acc_cycles = 0; c.bits.clear(); c.loop_count = 0; }   // TX_START
+                if v & (1 << 0) != 0 { c.running = true; c.rd = 0; c.mem_empty = false; c.end_pending = false; c.since_thr = 0; c.acc_cycles = 0; c.bits.clear(); c.syms.clear(); c.loop_count = 0; }   // TX_START
                 if v & (1 << 7) != 0 { c.running = false; }                 // TX_STOP
                 self.running = (self.running & !(1 << n)) | ((c.running as u8) << n);
             }
@@ -125,6 +143,7 @@ impl Rmt {
                     // Continuous output is not a completed WS2812 frame. Retain only
                     // the current lap, so a buzzer cannot accumulate host memory.
                     c.bits.clear();
+                    c.syms.clear();
                     c.rd = 0;
                     if c.tx_lim & (1 << 19) != 0 {
                         c.loop_count += 1;
@@ -142,6 +161,12 @@ impl Rmt {
                 self.tx_count += 1;
                 let bits = std::mem::take(&mut c.bits);
                 if bits.len() <= MAX_FRAME_BITS { self.done.push((n, bits)); }
+                let symbols = std::mem::take(&mut c.syms);
+                if !symbols.is_empty() && symbols.len() <= MAX_RAW_SYMBOLS {
+                    if self.done_raw.len() == MAX_RAW_FRAMES { self.done_raw.pop_front(); }
+                    let div = match (c.conf0 >> 8) & 0xff { 0 => 256, d => d };
+                    self.done_raw.push_back(RawFrame { channel: n, div, symbols });
+                }
                 break;
             }
             // No-wrap exhaustion is an empty-memory error, not an end marker
@@ -153,7 +178,7 @@ impl Rmt {
                 self.int_raw |= 1 << (4 + n);
                 break;
             }
-            if !DMA && c.rd != 0 && c.rd.is_multiple_of(mem_words) && c.conf0 & (1 << 3) != 0 { c.bits.clear(); }
+            if !DMA && c.rd != 0 && c.rd.is_multiple_of(mem_words) && c.conf0 & (1 << 3) != 0 { c.bits.clear(); c.syms.clear(); }
             let sym = if DMA {
                 let Some(symbol) = self.dma_fifo.as_deref_mut().and_then(|fifo| fifo.symbols.pop_front()) else { c.acc_cycles = 0; break; };
                 symbol
@@ -164,6 +189,7 @@ impl Rmt {
                 continue;
             }
             if c.bits.len() <= MAX_FRAME_BITS { c.bits.push(ws2812_bit!(d0, l0, d1, l1)); }
+            if c.syms.len() <= MAX_RAW_SYMBOLS { c.syms.push(sym); }
             c.acc_cycles -= (d0 + d1) * cycles_per_tick;
             c.rd += 1;
             c.since_thr += 1;
@@ -249,6 +275,21 @@ mod tx_stop_tests {
     }
     /// The IDF 4.4 legacy driver stops a channel (TX_STOP = 1) and later starts it with a
     /// read-modify-write of CONF0: the stop must not come back and cancel the start.
+    #[test]
+    fn completed_frames_keep_their_raw_symbols_and_divider() {
+        let mut r = Rmt::new(240_000_000);
+        // an OOK-style frame: 1 us ticks at divider 80, two pulses then the end marker
+        r.mem[0] = 0x8000 | 300 | (700 << 16);
+        r.mem[1] = 0x8000 | 700 | (300 << 16);
+        r.mem[2] = 0;
+        r.write(0x20, (1 << 16) | (80 << 8) | 1);   // one block, divider 80, TX_START
+        r.tick(10_000_000);
+        assert_eq!(r.done_raw.len(), 1);
+        assert_eq!(r.done_raw[0], RawFrame { channel: 0, div: 80, symbols: vec![r.mem[0], r.mem[1]] });
+        for _ in 0..MAX_RAW_FRAMES + 3 { r.write(0x20, (1 << 16) | (80 << 8) | 1); r.tick(10_000_000); }
+        assert_eq!(r.done_raw.len(), MAX_RAW_FRAMES, "an undrained queue stays bounded");
+    }
+
     #[test]
     fn tx_stop_is_a_command_not_state() {
         let mut r = Rmt::new(240_000_000);

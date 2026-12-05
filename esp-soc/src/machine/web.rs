@@ -124,6 +124,13 @@ impl<S: Soc> Machine<S> {
             self.ws.grid_updates[i] = *updates;
             w.send_text(&format!("{{\"t\":\"grid\",\"id\":\"{}\",\"leds\":[{}]}}", id, leds_json(leds)));
         }
+        if let Some(log) = self.bus.rmt_log() {
+            for f in log.since(self.ws.rmt_sent) {
+                let symbols: Vec<String> = f.symbols.iter().map(u32::to_string).collect();
+                w.send_text(&format!("{{\"t\":\"rmt\",\"seq\":{},\"pin\":{},\"tick_ps\":{},\"sym\":[{}]}}", f.seq, f.pin, f.tick_ps, symbols.join(",")));
+            }
+            self.ws.rmt_sent = log.next_seq();
+        }
         let board = self.bus.board_ref();
         if let Some((leds, updates)) = board.leds() { if updates != self.ws.ring_updates {
             self.ws.ring_updates = updates;

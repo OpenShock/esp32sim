@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtual OpenShock hub</title>
+<style>
+  :root { color-scheme: dark; --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e6e9ef; --muted: #8b93a7; --accent: #7c5cff; --danger: #e5484d; --ok: #3dd68c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 14px; margin: 0; font-weight: 600; }
+  .status { color: var(--muted); font-size: 12px; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+  main { display: grid; grid-template-columns: 220px 1fr; min-height: 0; }
+  body.no-console main { grid-template-columns: 220px 1fr; }
+  aside { border-right: 1px solid var(--line); padding: 12px; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+  .leds { display: flex; gap: 12px; }
+  .led { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+  .led i { width: 22px; height: 22px; border-radius: 50%; background: #000; border: 1px solid var(--line); transition: background .08s, box-shadow .08s; }
+  button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .estop { width: 100%; padding: 14px 0; font-weight: 700; letter-spacing: .04em; background: #3a1214; border-color: #6b1d21; color: #ffb4b6; user-select: none; touch-action: none; }
+  .estop.down { background: var(--danger); color: #fff; }
+  .hint { color: var(--muted); font-size: 11px; margin-top: 4px; }
+  .rf { flex: 1; min-height: 60px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+  .rf div { padding: 4px 6px; border-radius: 4px; background: var(--panel); font: 12px ui-monospace, Consolas, monospace; animation: flash .6s; }
+  .rf div.bad { color: var(--danger); }
+  .rf .empty { color: var(--muted); background: none; animation: none; font-family: inherit; }
+  @keyframes flash { from { background: var(--accent); } }
+  section.console { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
+  pre { margin: 0; padding: 8px 10px; overflow: auto; font: 12px/1.35 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
+  pre .emu { color: var(--muted); }
+  form { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
+  input { flex: 1; font: 12px ui-monospace, Consolas, monospace; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  body.no-console section.console { display: none; }
+  body.no-console main { grid-template-columns: 1fr; }
+  body.no-console aside { border-right: none; }
+  @media (max-width: 560px) { main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } aside { border-right: none; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span>
+  <h1 id="title">Virtual hub</h1>
+  <span class="status" id="status">starting</span>
+</header>
+<main>
+  <aside>
+    <div>
+      <h2>Status LEDs</h2>
+      <div class="leds" id="leds"></div>
+    </div>
+    <div>
+      <h2>Emergency stop</h2>
+      <button class="estop" id="estop" disabled>E-STOP</button>
+      <div class="hint">Hold to press, as on the device.</div>
+    </div>
+    <div style="display:flex;flex-direction:column;min-height:0;flex:1">
+      <h2>433 MHz transmissions</h2>
+      <div class="rf" id="rf"><div class="empty">Nothing sent yet. Try <code>rftransmit</code> in the console.</div></div>
+    </div>
+  </aside>
+  <section class="console">
+    <pre id="term"></pre>
+    <form id="form"><input id="line" autocomplete="off" spellcheck="false" placeholder="console command, e.g. help" disabled><button id="send" disabled>Send</button></form>
+  </section>
+</main>
+<script type="module">
+import { OpenShockSim } from './sim.mjs';
+
+const $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+if (q.get('console') === '0') document.body.classList.add('no-console');
+
+// ---- The parent page (the OpenShock web app) -------------------------------------------------
+// Only these origins may drive the hub or receive its events; a page served from the same origin
+// as this one may too. The first accepted message fixes the origin events go back to.
+const ALLOWED = [/^https:\/\/([a-z0-9-]+\.)*openshock\.app$/, /^https?:\/\/local\.openshock\.app(:\d+)?$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
+const allowed = (origin) => origin === location.origin || ALLOWED.some((re) => re.test(origin));
+const embedded = window.parent !== window;
+let parentOrigin = null;
+const tell = (type, data) => { if (embedded && parentOrigin) window.parent.postMessage({ ns: 'openshock-sim', type, ...data }, parentOrigin); };
+
+// ---- The hub ----------------------------------------------------------------------------------
+const hub = new OpenShockSim();
+const LED_NAMES = { 'openshock-core-v1': ['RGB', 'LED'], 'openshock-core-v2': ['RGB', 'LED'], 'seeed-xiao-esp32s3': ['LED'] };
+let ledEls = [];
+
+hub.addEventListener('status', (e) => {
+  $('status').textContent = e.detail;
+  const on = e.detail === 'running';
+  $('dot').classList.toggle('on', on);
+  for (const id of ['estop', 'line', 'send']) $(id).disabled = !on;
+  tell('status', { status: e.detail });
+});
+
+const term = $('term');
+let termText = '';
+hub.addEventListener('serial', (e) => {
+  const { src, data } = e.detail;
+  const atBottom = term.scrollTop + term.clientHeight >= term.scrollHeight - 4;
+  if (src === 'emu') { const s = document.createElement('span'); s.className = 'emu'; s.textContent = data; term.append(s); }
+  else term.append(data);
+  termText += data;
+  // keep the DOM bounded: a hub that logs for hours must not grow the page without end
+  if (term.childNodes.length > 4000) for (let i = 0; i < 1000; i++) term.firstChild.remove();
+  if (atBottom) term.scrollTop = term.scrollHeight;
+  if (src !== 'emu') tell('serial', { data });
+});
+
+hub.addEventListener('leds', (e) => {
+  const leds = e.detail;
+  if (ledEls.length !== leds.length) {
+    const names = LED_NAMES[hub.manifest?.board] || leds.map((_, i) => 'LED ' + (i + 1));
+    $('leds').replaceChildren(...leds.map((_, i) => { const d = document.createElement('div'); d.className = 'led'; d.innerHTML = `<i></i>${names[i] || ''}`; return d; }));
+    ledEls = [...$('leds').querySelectorAll('i')];
+  }
+  leds.forEach((rgb, i) => {
+    // the firmware drives its LED dim (20 of 255): show the colour at a visible brightness,
+    // keeping the hue and some of the level so a fade still reads as a fade
+    const max = Math.max(...rgb);
+    const scale = max ? (110 + 145 * max / 255) / max : 0;
+    const [r, g, b] = rgb.map((c) => Math.round(c * scale));
+    ledEls[i].style.background = max ? `rgb(${r},${g},${b})` : '#000';
+    ledEls[i].style.boxShadow = max ? `0 0 10px rgb(${r},${g},${b})` : 'none';
+    ledEls[i].title = `rgb(${rgb.join(', ')})`;
+  });
+  tell('leds', { leds });
+});
+
+const rfEl = $('rf');
+hub.addEventListener('rf', (e) => {
+  const { pin, command } = e.detail;
+  // the radio's pin only: the WS2812 is RMT too, and shows as LEDs
+  const rfPin = hub.manifest?.openshock?.rf_pin;
+  if (rfPin !== undefined && pin !== rfPin) return;
+  rfEl.querySelector('.empty')?.remove();
+  const row = document.createElement('div');
+  if (command) {
+    row.textContent = `${command.model} #${command.id} ${command.type ?? '?'} ${command.intensity}/${command.intensityMax}` + (command.ok ? '' : ' (bad check)');
+    row.classList.toggle('bad', !command.ok);
+  } else {
+    row.textContent = `pin ${pin}: ${e.detail.symbols.length} symbols, not an OpenShock frame`;
+  }
+  // consecutive repeats of one command collapse into one row with a count
+  const last = rfEl.lastElementChild;
+  if (last && last.dataset.text === row.textContent) {
+    last.dataset.count = String(Number(last.dataset.count) + 1);
+    last.textContent = `${row.textContent} ×${last.dataset.count}`;
+    last.style.animation = 'none'; void last.offsetWidth; last.style.animation = '';
+  } else {
+    row.dataset.text = row.textContent; row.dataset.count = '1';
+    rfEl.append(row);
+    while (rfEl.children.length > 200) rfEl.firstElementChild.remove();
+  }
+  rfEl.scrollTop = rfEl.scrollHeight;
+  tell('rf', { pin, command });
+});
+
+// ---- Controls ---------------------------------------------------------------------------------
+const estop = $('estop');
+const press = (down) => { if (estop.disabled) return; estop.classList.toggle('down', down); hub.estop(down); tell('estop', { pressed: down }); };
+estop.addEventListener('pointerdown', (e) => { try { estop.setPointerCapture(e.pointerId); } catch {} press(true); });
+estop.addEventListener('pointerup', () => press(false));
+estop.addEventListener('pointercancel', () => press(false));
+estop.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(true); } });
+estop.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') press(false); });
+
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const line = $('line').value;
+  if (!line) return;
+  hub.serial(line);
+  $('line').value = '';
+});
+
+window.addEventListener('message', (e) => {
+  const m = e.data;
+  if (!m || m.ns !== 'openshock-sim' || !allowed(e.origin) || e.source !== window.parent) return;
+  if (parentOrigin === null) { parentOrigin = e.origin; tell('ready', { board: hub.manifest?.board ?? null, running: hub.running }); }
+  if (e.origin !== parentOrigin) return;
+  if (m.type === 'serial' && typeof m.line === 'string') hub.serial(m.line);
+  else if (m.type === 'estop') press(!!m.pressed);
+});
+
+// ---- Boot -------------------------------------------------------------------------------------
+// ?hub=core-v2 boots hubs/core-v2.json; ?manifest= a manifest on this same origin.
+const named = (q.get('hub') || 'core-v2').replace(/[^a-z0-9-]/gi, '');
+let manifest = new URL(`hubs/${named}.json`, location.href);
+if (q.has('manifest')) {
+  const asked = new URL(q.get('manifest'), location.href);
+  if (asked.origin === location.origin) manifest = asked;
+}
+// announce ourselves to the parent; it answers with any message to start the conversation
+if (embedded) window.parent.postMessage({ ns: 'openshock-sim', type: 'hello' }, '*');
+try {
+  await hub.boot(manifest);
+  $('title').textContent = hub.manifest.name || hub.manifest.board;
+} catch (err) {
+  $('status').textContent = 'failed: ' + err.message;
+  tell('status', { status: 'failed: ' + err.message });
+}
+</script>
+</body>
+</html>

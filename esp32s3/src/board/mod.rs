@@ -4,12 +4,15 @@
 //! devices wired by `--device` is `esp_soc::board::ConfigurableBoard` (`--board custom`).
 //!
 //! - `NoBoard`: a bare module, nothing on the pins (any ESP32-S3 firmware, console only)
+//! - `openshock::OpenShockBoard`: the S3 boards OpenShock firmware targets (`openshock::BOARDS`)
+pub mod openshock;
+
 pub use esp_soc::board::{Board, BoardEdge, BoardModel, NoBoard, VirtualCycle};
 
-/// Board by name: `none` (alias `bare`), the bare module.
+/// Board by name: `none` (alias `bare`), the bare module, or one of `openshock::BOARDS`.
 pub fn make_board(name: &str) -> Option<Board> {
     match name {
         "none" | "bare" => Some(Box::new(NoBoard)),
-        _ => None,
+        _ => openshock::BOARDS.iter().find(|p| p.name == name).map(|p| Box::new(openshock::OpenShockBoard::new(p)) as Board),
     }
 }

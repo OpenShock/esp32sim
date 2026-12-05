@@ -1,0 +1,18 @@
+{
+ "name": "OpenShock Core V2",
+ "board": "openshock-core-v2",
+ "flash_mb": 8,
+ "psram_mb": 2,
+ "console": "usb",
+ "wifi": "ssid=OpenShock-Sim,chan=6,psk=openshock",
+ "files": {
+  "rom": "../../wasm/fw/esp32s3_rev0_rom.elf",
+  "bootloader": "core-v2/bootloader.bin",
+  "ptable": "core-v2/partition-table.bin",
+  "app": "core-v2/firmware.bin",
+  "script": "core-v2/wifi.txt"
+ },
+ "flash_at": { "0xe000": "core-v2/ota_data_initial.bin", "0x353000": "core-v2/www.bin" },
+ "openshock": { "rf_pin": 1, "estop_pin": 38 },
+ "_note": "Firmware/build/OpenShock-Core-V2 copied into core-v2/ (git-ignored: tools/openshock-firmware.sh). The script joins the virtual access point at 2 s."
+}

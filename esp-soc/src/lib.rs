@@ -22,6 +22,7 @@ pub mod observe;
 pub mod observers;
 pub mod picture;
 pub mod pins;
+pub mod rmt_log;
 pub mod png;
 pub mod rom;
 pub mod soc;

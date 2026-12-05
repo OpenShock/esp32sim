@@ -253,6 +253,8 @@ pub trait SocBus: Bus {
     /// Keep every captured sample from now on (`--wav`).
     fn keep_audio(&mut self) {}
     fn camera_frames(&self) -> u64 { 0 }
+    /// Raw RMT transmissions per pin, on chips that keep them (`crate::rmt_log`).
+    fn rmt_log(&self) -> Option<&crate::rmt_log::RmtLog> { None }
     /// Peripheral source numbers routed to CPU interrupt `line` of `core` (for the end-of-run report).
     fn irq_sources_of(&self, core: usize, line: u32) -> Vec<usize>;
     /// Apply the debug areas to the devices and to the bus's own logging.
