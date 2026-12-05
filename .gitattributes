@@ -1,0 +1,24 @@
+# Line endings: git stores text with LF; checkouts follow core.autocrlf / core.eol.
+* text=auto
+
+# Shell scripts run under Git Bash and on Linux CI: always LF in the working tree too.
+*.sh text eol=lf
+
+# Golden outputs are console output byte for byte, the firmware's CR LF included: never convert.
+tests/golden/** -text
+
+# Binaries in Git LFS: firmware images, ROMs, the WebAssembly module, pictures.
+# CI checkouts fetch them (actions/checkout with lfs: true).
+*.bin  filter=lfs diff=lfs merge=lfs -text
+*.elf  filter=lfs diff=lfs merge=lfs -text
+*.wasm filter=lfs diff=lfs merge=lfs -text
+*.png  filter=lfs diff=lfs merge=lfs -text
+*.jpg  filter=lfs diff=lfs merge=lfs -text
+*.jpeg filter=lfs diff=lfs merge=lfs -text
+*.webp filter=lfs diff=lfs merge=lfs -text
+*.gif  filter=lfs diff=lfs merge=lfs -text
+
+# Other binary test inputs: never diff or convert.
+*.wav  binary
+*.raw  binary
+*.pcap binary
