@@ -28,13 +28,8 @@ jobs:
         run: tools/wasm-build.sh
       - name: Production WASM sections (no DWARF, profile names retained)
         run: node tools/check-wasm-sections.mjs web/wasm/esp32sim.wasm
-      - name: Fetch the demo assets (mask ROM ELFs, xterm.js, the Linux-on-esp32-S3 image)
+      - name: Fetch the demo assets (mask ROM ELFs, xterm.js)
         run: tools/fetch-demo-assets.sh
-      # pocket-tank's bootloader, partition table and app are committed under web/wasm/fw/public/ (its
-      # installer site answers runners with other bytes); this checks their hashes and fetches the model
-      # from GitHub.
-      - name: Fetch the pocket-tank model (MIT, mediacutlet/pocket-tank, pinned by SHA-256)
-        run: tools/fetch-pocket-tank.sh
       - name: Version-stamp the script and module URLs (Pages caches for 10 minutes)
         run: |
           v=${GITHUB_SHA::8}

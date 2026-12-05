@@ -52,32 +52,6 @@ fn texts(msgs: &[(u32, Vec<u8>)]) -> Vec<String> { msgs.iter().filter(|m| m.0 ==
 fn has(ts: &[String], needle: &str) -> bool { ts.iter().any(|t| t.contains(needle)) }
 
 #[test]
-#[ignore = "needs the ESP32-S3 mask ROM ELF"]
-fn s3_atech_speaks_the_web_protocol() {
-    let mut e = Emu::new("atech14", 8, 2);
-    e.load(0, &std::fs::read(common::rom("esp32s3_rev0")).unwrap());
-    e.load_file(1, "web/wasm/fw/public/atech-bootloader.bin"); e.load_file(2, "web/wasm/fw/public/atech-ptable.bin"); e.load_file(3, "web/wasm/fw/public/atech-firmware.bin");
-    e.load_file(6, "web/wasm/fw/public/atech-script1.txt");
-    // SAFETY: `e.0` is live and this test retains exclusive access to its wrapper.
-    assert_eq!(unsafe { esp32sim_run(e.0, 1000, 0.0) }, 9, "running before boot is refused");
-    e.boot();
-    let mut all = e.out();
-    assert!(has(&texts(&all), "\"t\":\"board\",\"name\":\"atech14\""), "{:?}", texts(&all));
-    e.text_in("{\"t\":\"knob\",\"d\":\"1\"}");
-    for _ in 0..30 { assert_eq!(e.run(24_000_000), 0); all.extend(e.out()); }   // 3 s: past the script's first button press and the knob
-    let ts = texts(&all);
-    assert!(has(&ts, "\"t\":\"serial\",\"src\":\"usb\"") && has(&ts, "ESP-ROM:esp32s3"), "the ROM banner arrived on the USB console");
-    assert!(has(&ts, "\"t\":\"stat\"") && has(&ts, "\"insns\":"), "statistics");
-    assert!(has(&ts, "\"t\":\"ring\",\"leds\":[["), "the WS2812 ring was pushed");
-    let bins: Vec<u8> = all.iter().filter(|m| m.0 == 2).map(|m| m.1[0]).collect();
-    assert!(bins.contains(&1) && bins.contains(&2), "a display frame (1) and audio (2) went out: kinds seen {:?}", bins);
-    let frame = all.iter().find(|m| m.0 == 2 && m.1[0] == 1).unwrap();
-    assert_eq!(&frame.1[1..5], &[160, 0, 80, 0], "the ST7735 frame is 160x80");
-    // SAFETY: `e.0` stays live and neither query overlaps mutable access.
-    assert!(unsafe { esp32sim_insns(e.0) } > 1e8 && unsafe { esp32sim_cpu_hz(e.0) } == 240e6);
-}
-
-#[test]
 #[ignore = "needs the ESP32-C3 mask ROM ELF"]
 fn c3_speaks_the_web_protocol() {
     let mut e = Emu::new("esp32c3", 4, 0);
@@ -115,63 +89,9 @@ fn c6_speaks_the_web_protocol() {
     assert_eq!(unsafe { esp32sim_cpu_hz(e.0) }, 160e6);
 }
 
-/// The ESP-Mosaico demo the page runs (`web/wasm/fw/s31-mosaico.json`): the S31 from its ROM,
-/// the board's scripted motion selected before boot, the LVGL UI up on the 480 x 480 CO5300, and a
-/// touch and the AI button through the web protocol reaching the firmware.
-#[test]
-#[ignore = "needs the ESP32-S31 mask ROM ELF"]
-fn s31_mosaico_speaks_the_web_protocol() {
-    let mut e = Emu::new("mosaico", 16, 16);
-    // SAFETY: `e.0` is live and this test retains exclusive access to its wrapper.
-    assert_eq!(unsafe { esp32sim_set_imu_motion(e.0, 1) }, 0, "the Mosaico has an IMU model");
-    e.load(0, &std::fs::read(common::rom("esp32s31_rev0")).unwrap());
-    e.load_file(1, "web/wasm/fw/public/s31-mosaico-demo-bootloader.bin"); e.load_file(2, "web/wasm/fw/public/s31-mosaico-demo-ptable.bin");
-    e.load_file(3, "web/wasm/fw/public/s31-mosaico-demo.bin");
-    e.boot();
-    let mut all = e.out();
-    let ui_up = |all: &[(u32, Vec<u8>)]| has(&texts(all), "demo: ui up");
-    for _ in 0..40 { if ui_up(&all) { break; } assert_eq!(e.run(32_000_000), 0); all.extend(e.out()); }   // up to 4 s
-    assert!(ui_up(&all), "the UI never came up: {:?}", texts(&all).iter().filter(|t| t.contains("serial")).collect::<Vec<_>>());
-    let ts = texts(&all);
-    assert!(has(&ts, "\"t\":\"board\",\"name\":\"mosaico\",\"chip\":\"esp32s31\""), "{:?}", &ts[..ts.len().min(3)]);
-    assert!(has(&ts, "demo: sensors imu=1 mag0=1 mag1=1"), "the BMI270 and both BMM150 answer");
-    e.text_in("{\"t\":\"touch\",\"x\":300,\"y\":200,\"down\":1}");
-    for _ in 0..3 { assert_eq!(e.run(32_000_000), 0); all.extend(e.out()); }
-    e.text_in("{\"t\":\"touch\",\"x\":300,\"y\":200,\"down\":0}");
-    e.text_in("{\"t\":\"btn\",\"pin\":7,\"v\":1}");
-    for _ in 0..3 { assert_eq!(e.run(32_000_000), 0); all.extend(e.out()); }
-    e.text_in("{\"t\":\"btn\",\"pin\":7,\"v\":0}");
-    for _ in 0..6 { assert_eq!(e.run(32_000_000), 0); all.extend(e.out()); }
-    let ts = texts(&all);
-    assert!(has(&ts, "demo: touch 1 at 300,200"), "the touch reached LVGL");
-    assert!(has(&ts, "demo: AI button 1"), "the AI button reached iot_button");
-    let frame = all.iter().rev().find(|m| m.0 == 2 && m.1[0] == 1).expect("a display frame went out");
-    assert_eq!(&frame.1[1..5], &[0xe0, 1, 0xe0, 1], "the CO5300 frame is 480x480");
-    // SAFETY: `e.0` stays live and neither query overlaps mutable access.
-    assert_eq!(unsafe { esp32sim_cpu_hz(e.0) }, 320e6);
-    // SAFETY: `e.0` is live and exclusively borrowed by this test.
-    assert_eq!(unsafe { esp32sim_set_imu_motion(e.0, 0) }, 1, "not once the machine has run");
-}
-
-/// The ESP32-S31 boards the page offers: `esp32s31` is a bare module, `mosaico` the ESP-Mosaico;
-/// scripted IMU motion needs a board with an IMU model.
-#[test]
-fn s31_boards_and_imu_motion() {
-    for (board, flash, motion) in [("mosaico", 16, 0), ("esp32s31", 2, 1), ("esp32c3", 4, 1), ("waveshare-amoled18-v2", 16, 0)] {
-        let e = Emu::new(board, flash, 0);
-        // SAFETY: `e.0` is live and exclusively borrowed by this test.
-        assert_eq!(unsafe { esp32sim_set_imu_motion(e.0, 1) }, motion, "{board}");
-        // SAFETY: as above.
-        assert_eq!(unsafe { esp32sim_set_imu_motion(e.0, 2) }, 1, "{board}: no mode 2");
-    }
-    let e = Emu::new("esp32s31", 2, 0);
-    // SAFETY: `e.0` stays live and the query does not overlap mutable access.
-    assert_eq!(unsafe { esp32sim_cpu_hz(e.0) }, 320e6);
-}
-
 #[test]
 fn camera_binary_input_reports_boards_without_a_camera() {
-    for board in ["none", "atech14", "waveshare-cam", "c3", "c6"] {
+    for board in ["none", "esp32", "c3", "c6"] {
         let mut e = Emu::new(board, 4, 0);
         e.boot();
         let red = [3, 1, 0, 1, 0, 255, 0, 0, 255];
@@ -179,19 +99,17 @@ fn camera_binary_input_reports_boards_without_a_camera() {
         unsafe { esp32sim_in_bin(e.0, red.as_ptr(), red.len()); }
         e.run(0);
         let messages = texts(&e.out());
-        assert_eq!(has(&messages, "no camera on this board"), board != "waveshare-cam", "{board}");
+        assert!(has(&messages, "no camera on this board"), "{board}");
     }
 }
 
 #[test]
-fn sd_card_images_load_into_the_p4_and_s3_sd_hosts() {
+fn sd_card_images_load_into_the_s3_sd_host() {
     // SAFETY: each emulator is live and used by this thread alone; `d` is readable for the call.
     let load = |e: &Emu, d: &[u8]| unsafe { esp32sim_load(e.0, 8, d.as_ptr(), d.len()) };
-    let p4 = Emu::new("esp32p4", 2, 0);
-    assert_eq!(load(&p4, &vec![0; 1 << 20]), 0, "a 1 MiB card on the P4");
-    assert_eq!(load(&p4, &[0; 512]), 1, "smaller than the card's 512 KiB capacity unit");
     let s3 = Emu::new("none", 4, 0);
     assert_eq!(load(&s3, &vec![0; 1 << 20]), 0, "a card on the S3's SDMMC host");
+    assert_eq!(load(&s3, &[0; 512]), 1, "smaller than the card's 512 KiB capacity unit");
     let c3 = Emu::new("c3", 4, 0);
     assert_eq!(load(&c3, &vec![0; 1 << 20]), 1, "no SD host on the C3 model");
 }
@@ -248,8 +166,6 @@ fn virtual_ble_is_enabled_from_the_elf_and_takes_peer_commands() {
     let command = |e: &Emu, c: &str| unsafe { esp32sim_ble_virtual_command(e.0, c.as_ptr(), c.len()) };
     // SAFETY: as above; the bytes are read before the next call.
     let take = |e: &Emu| unsafe { let n = esp32sim_ble_virtual_take(e.0); String::from_utf8(std::slice::from_raw_parts(esp32sim_ble_ptr(e.0), n).to_vec()).unwrap() };
-    let p4 = Emu::new("esp32p4", 2, 0);
-    assert_eq!(enable(&p4, &elf), 1, "no virtual controller on the P4");
     let s3 = Emu::new("none", 4, 0);
     assert_eq!(command(&s3, "connect"), 1, "no controller yet");
     assert_eq!(enable(&s3, b"not an ELF"), 1);
@@ -268,8 +184,6 @@ fn ble_nearby_takes_the_options_specs_once_the_virtual_controller_is_on() {
     let elf = virtual_controller_elf();
     // SAFETY: each emulator is live and used by this thread alone; the buffers are readable for the call.
     let nearby = |e: &Emu, specs: &[u8]| unsafe { esp32sim_ble_nearby(e.0, specs.as_ptr(), specs.len()) };
-    let p4 = Emu::new("esp32p4", 2, 0);
-    assert_eq!(nearby(&p4, b"name=Thermo"), 1, "no virtual controller on the P4");
     let s3 = Emu::new("none", 4, 0);
     assert_eq!(nearby(&s3, b"name=Thermo"), 1, "no controller yet");
     // SAFETY: as above.
@@ -318,15 +232,13 @@ fn nat_relay_needs_the_access_point_and_answers_unknown_flows_with_zero() {
 }
 
 /// Several access points from one `esp32sim_wifi` text, a line each, refused as the CLI's repeated
-/// `--wifi` refuses them; and the Network panel only on a chip with WiFi, announced once.
+/// `--wifi` refuses them; and the Network panel, announced once.
 #[test]
-fn wifi_takes_several_access_points_and_the_network_panel_needs_a_radio() {
+fn wifi_takes_several_access_points_and_announces_the_network_panel_once() {
     // SAFETY: each emulator is live and used by this thread alone; the buffers are readable for the call.
     let wifi = |e: &Emu, spec: &[u8]| unsafe { esp32sim_wifi(e.0, spec.as_ptr(), spec.len()) };
     // SAFETY: as above.
     let netmon = |e: &Emu| unsafe { esp32sim_netmon(e.0) };
-    let p4 = Emu::new("esp32p4", 2, 0);
-    assert_eq!(netmon(&p4), 1, "no radio on the P4 without its co-processor");
     let mut s3 = Emu::new("none", 4, 0);
     assert_eq!(wifi(&s3, b""), 0, "an empty text is the default access point, as before");
     assert_eq!(wifi(&s3, b"ssid=home,psk=password1\r\n\r\n  ssid=guest,chan=11\n"), 0, "two access points, blank lines and CRLF");

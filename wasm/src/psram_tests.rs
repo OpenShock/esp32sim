@@ -27,9 +27,9 @@ fn physical_word(b: &mut esp32::bus::SocBus, addr: u32) -> u32 {
 /// Same factory, mapping, fault and lifecycle assertions on both compilation targets.
 #[no_mangle]
 pub extern "C" fn esp32sim_test_classic_psram() -> u32 {
-    // Existing manifest defaults (T-Display: 0 || 2), upload defaults and ABI callers.
+    // Existing manifest defaults (0 || 2), upload defaults and ABI callers.
     for (board, flash, size) in [("esp32", 4, 1), ("esp32", 4, 2),
-        ("esp32", 4, 8), ("esp32", 4, 32), ("ttgo-tdisplay", 4, 2),
+        ("esp32", 4, 8), ("esp32", 4, 32),
         ("esp32", 32, 32)] {
         // SAFETY: the board string is readable for its declared length.
         let p = unsafe { esp32sim_new(board.as_ptr(), board.len(), flash, size) };

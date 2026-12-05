@@ -1,9 +1,9 @@
 #!/bin/sh
-# The official MicroPython image the T-Display demo boots (web/wasm/fw/tdisplay-prices.json):
+# The official MicroPython image the classic PSRAM test boots (cli/tests/classic_psram_micropython.rs):
 # ESP32_GENERIC v1.29.0 from micropython.org (MIT; the image also links ESP-IDF v5.5.2 and Espressif's
-# Wi-Fi/PHY libraries, see web/wasm/fw/public/tdisplay-NOTICE.txt), 1.8 MB, not committed, fetched
+# Wi-Fi/PHY libraries, see micropython.org), 1.8 MB, not committed, fetched
 # into web/wasm/fw/ (git-ignored) and pinned by SHA-256. The file is a combined bootloader, partition
-# table and application for flash offset 0x1000; the demo's filesystem is public/tdisplay-vfs.bin.
+# table and application for flash offset 0x1000;
 # A file already present with the right hash is kept. tools/fetch-demo-assets.sh and CI run this.
 #   tools/fetch-micropython.sh [DIR]      default web/wasm/fw
 set -e

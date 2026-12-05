@@ -3,7 +3,7 @@
 fn invalid_timing_options_exit_as_usage_errors() {
     for (args, env, message) in [
         (vec!["--chip", "c3", "--approximate-timing"], None, "require --chip s3"),
-        (vec!["--chip", "c6", "--cooja", "--approximate-cache"], None, "require --chip s3"),
+        (vec!["--chip", "c6", "--approximate-cache"], None, "require --chip s3"),
         (vec!["--memory-contention"], None, "requires --approximate-memory"),
         (vec!["--approximate-memory", "3"], None, "requires --boot rom"),
         (vec!["--approximate-memory", "wrong"], None, "--approximate-memory: expected"),

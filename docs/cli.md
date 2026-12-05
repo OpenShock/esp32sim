@@ -1,17 +1,15 @@
 # Command line
 
 ```
-esp32sim [--chip esp32|s3|c3|c6|p4|s31] --boot rom --bootloader B.bin --ptable P.bin --app A.bin [--elf X.elf ...] [options]
+esp32sim [--chip esp32|s3|c3|c6] --boot rom --bootloader B.bin --ptable P.bin --app A.bin [--elf X.elf ...] [options]
 esp32sim --flash-image flash.bin --boot rom ...
 ```
 
-One binary for every chip; `esp32sim-c3` is `esp32sim --chip c3`, `esp32sim-c6` is
-`esp32sim --chip c6`, `esp32sim-p4` is `esp32sim --chip p4`, and `esp32sim-s31` is
-`esp32sim --chip s31`. The RISC-V chips' defaults differ
+One binary for every chip; `esp32sim-c3` is `esp32sim --chip c3` and `esp32sim-c6` is
+`esp32sim --chip c6`. The RISC-V chips' defaults differ
 where the chip does (`--boot rom`, `--console uart0`, `--flash-mb 4`) and they refuse the flags
-their chip has nothing behind: the C3 board, camera, PSRAM and register presets; the C6, which has
-a board and WiFi, only camera, PSRAM and register presets. The P4 boots from its ROM on UART0 by
-default too, with 16 MB of flash ([esp32p4.md](esp32p4.md)).
+their chip has nothing behind: PSRAM and register presets. Every chip runs on a bare module
+(`--board none`, the default).
 
 ## Images and boot
 | Flag | Meaning |
@@ -19,20 +17,17 @@ default too, with 16 MB of flash ([esp32p4.md](esp32p4.md)).
 | `--boot rom\|app` | `rom`: start at the mask ROM reset vector (real boot chain). `app`: load the app image segments and jump to its entry |
 | `--bootloader F`, `--ptable F`, `--app F` | written to flash at 0x0 / 0x8000 / 0x10000 |
 | `--flash-image F` | whole flash dump written at 0 |
-| `--chip esp32\|s3\|c3\|c6\|p4\|s31` | which chip (default s3; `esp32` is the classic ESP32) |
+| `--chip esp32\|s3\|c3\|c6` | which chip (default s3; `esp32` is the classic ESP32) |
 | `--rom F` | mask ROM ELF (default: the chip's in `ESP32SIM_ROM_DIR`, then `~/.espressif/tools/esp-rom-elfs/*/`) |
 | `--mac xx:xx:xx:xx:xx:xx` | the station MAC the efuses report |
-| `--cam-stream PATH\|-`, `--cam-size WIDTHxHEIGHT` | live RGB24 camera source and its dimensions; requires `waveshare-cam` |
 | `--serial TEXT` | bytes into the USB-Serial/JTAG console before the run |
 | `--elf F` (repeatable) | symbols for logs/profiles (app ELF, bootloader ELF) |
-| `--flash-mb N`, `--psram-mb N` | flash size (JEDEC follows it) and PSRAM size. S3 defaults: 8 / 2, or 16 / 8 for StopWatch; octal MR2 density follows 4, 8, 16, 32 and 64 MiB. Classic ESP32 defaults: 4 / 0; `--psram-mb 4` enables quad PSRAM, `0` disables it; other classic sizes are rejected. S31: 2 MiB by default (16 MiB with `--board mosaico`, which also has 16 MiB in-package PSRAM); 1, 2, 4, 8 or 16 |
+| `--flash-mb N`, `--psram-mb N` | flash size (JEDEC follows it) and PSRAM size. S3 defaults: 8 / 2; octal MR2 density follows 4, 8, 16, 32 and 64 MiB. Classic ESP32 defaults: 4 / 0; `--psram-mb 4` enables quad PSRAM, `0` disables it; other classic sizes are rejected. S31: 2 MiB by default (16 MiB with `--board mosaico`, which also has 16 MiB in-package PSRAM); 1, 2, 4, 8 or 16 |
 | `--flash-octal` | octal SPI flash (ESP32-S3-WROOM-2): Macronix octal commands, JEDEC C2 80 xx, efuse FLASH_TYPE octal; S3 only. An `--efuse-regs` dump is loaded after it: a dump that includes RD_REPEAT_DATA3 (efuse +0x3c) replaces that word, FLASH_TYPE (bit 9) with it |
-| `--sd IMAGE`, `--sd-rw IMAGE` | (P4, S3) an SD card holding the image; on the P4 in the reference board's socket (CLK 43, CMD 44, D0-D3 39-42), on the S3 on whichever pins the firmware routes an SDMMC slot's clock to through the GPIO matrix (the first slot that has one). The card is a high capacity card of the image's size, rounded down to 512 KiB. `--sd` is copy-on-write: what the firmware writes stays in memory and the file is never modified. `--sd-rw` writes through to the file. See [esp32p4.md](esp32p4.md), "SD card" |
-| `--sd-prg-us N`, `--sd-serial HEX` | (P4, S3) the card's programming time after a write or an erase, in microseconds of emulated time (default 0: instant), and its CID serial number (default: derived from the image size) |
-| `--sd-timing` | (P4 only: the S3 refuses it, its SDMMC clock tree is not decoded) commands and data take their time on the SD bus at the slot's card clock and width: CMD_DONE, DATA_OVER and the auto-stop come when the bits are through (default: at once); with `--coproc` the SDIO link's too. See [esp32p4.md](esp32p4.md), "The host" |
-| `--usb-host F` | (P4, S3, S31) a USB host on the USB-OTG port (high speed on the P4 and S31, full speed on the S3), running the commands in F (below) from power-up; the run then goes on to `--max-seconds`. On the S3 the host sees the device only once the firmware gives the internal PHY to USB-OTG (TinyUSB does). See [esp32p4.md](esp32p4.md), "USB", and [peripherals.md](peripherals.md) |
-| `--coproc c6:KEY=VALUE,...` | (P4) an ESP32-C6 co-processor on SDIO slot 1, run in lock-step with the P4 (below); `--wifi` and `--net` then go to the C6's radio |
-| `--board atech14\|waveshare-cam\|waveshare-lcd4b\|waveshare-amoled18-v2\|stopwatch\|none` | board model (default atech14); on the C6: `waveshare-c6-lcd147`, `xiao-esp32c6` or `none`; on the P4: `waveshare-p4-lcd35` (rev ≥ 3) or `none`; on the S31: `mosaico` (alias `esp-mosaico`) or `none`; on the classic ESP32: `ttgo-tdisplay` (alias `tdisplay`), `cyd` (alias `esp32-2432s028`), `ulanzi-tc001` (alias `tc001`), `ai-thinker-cam` (alias `esp32cam`), `waveshare-ros-driver` (aliases `ros-driver`, `ugv-rover`; `waveshare-ros-driver,sim=HOST:PORT` links it to a physics simulation and implies `--realtime`, [esp32.md](esp32.md#linking-a-physics-simulation)), `esp32dev-loopback` or `none`/`esp32dev`; on the S3: `custom` with `--device`; and `socket:PATH` or `tcp:HOST:PORT`, a board in another process ([socket-board.md](socket-board.md)) |
+| `--sd IMAGE`, `--sd-rw IMAGE` | (S3) an SD card holding the image; on the P4 in the reference board's socket (CLK 43, CMD 44, D0-D3 39-42), on the S3 on whichever pins the firmware routes an SDMMC slot's clock to through the GPIO matrix (the first slot that has one). The card is a high capacity card of the image's size, rounded down to 512 KiB. `--sd` is copy-on-write: what the firmware writes stays in memory and the file is never modified. `--sd-rw` writes through to the file. See [esp32p4.md](esp32p4.md), "SD card" |
+| `--sd-prg-us N`, `--sd-serial HEX` | (S3) the card's programming time after a write or an erase, in microseconds of emulated time (default 0: instant), and its CID serial number (default: derived from the image size) |
+| `--usb-host F` | (S3) a USB host on the USB-OTG port (high speed on the P4 and S31, full speed on the S3), running the commands in F (below) from power-up; the run then goes on to `--max-seconds`. On the S3 the host sees the device only once the firmware gives the internal PHY to USB-OTG (TinyUSB does). See [esp32p4.md](esp32p4.md), "USB", and [peripherals.md](peripherals.md) |
+| `--board none\|esp32dev\|esp32dev-loopback\|custom\|socket:PATH\|tcp:HOST:PORT` | board model (default `none`, a bare module, on every chip; `esp32dev` is an alias on the classic ESP32, `esp32dev-loopback` its SPI loopback fixture; on the S3: `custom` with `--device`; and on the classic ESP32 `socket:PATH` or `tcp:HOST:PORT`, a board in another process ([socket-board.md](socket-board.md))) |
 | `--board custom`, `--device SPEC` (repeatable) | (S3) a bare board with nothing but the parts you wire on it, each on its real bus. SPEC is `BUS:ADDR:MODEL` for I2C (bus 0 or 1, address 0x08 to 0x77 in decimal or `0x` hex), `PIN:LEDS:ws2812`, `SCLK:MOSI:CS:DC:st7735` or `ili9341`, `SCLK:MOSI:CS:RS:nt7534`, `HOST:WIDTH:HEIGHT:XOFF:co5300`. Models: `max30100`, `ms5611`, `ms5837`, `amg8833`, `ina226`, `bmp180`, `bmp280`, `bmp388`, `bmp390`, `bmi160`, `bma400`, `bmi270`, `bmm150`, `qmc5883l`, `qmc5883p`, `lis2mdl`, `lsm303dlhc-accel`, `lsm303dlhc-mag`, `ft5x06`, `aht10`, `aht20`, `aht21`, `lsm6ds3`, `mpu6500`, `mpu6886`, `mpu9250`, `lis3dh`, `lis2dw12`, `sh1106`, `tcs34725`, `htu21d`, `sht21`, `si7021`, `max30102`. MPU-9250 includes a bypass-gated AK8963 at I2C 0x0c (INT_PIN_CFG bit 1); the auxiliary master is not modelled. One device per (bus, address) and one panel per kind, both refused otherwise. The ST7735, ILI9341 and NT7534 take software SPI or a GP-SPI host routed onto the same SCLK, MOSI and CS pins. See [boards.md](boards.md), "`custom`" |
 | `--strap HEX`, `--reset-cause HEX`, `--efuse-regs F`, `--regs-init F` | reproduce a real chip's boot state (used by the differential tests) |
 | `--no-reboot` | stop at the first chip reset instead of rebooting from ROM |
@@ -58,9 +53,9 @@ default too, with 16 MB of flash ([esp32p4.md](esp32p4.md)).
 | --- | --- |
 | `--version`, `-V` | print `esp32sim <version>` and exit |
 | `--help`, `-h` | print the usage line and exit |
-| `--imu-motion N` | scripted IMU motion: 0 at rest, 1 the shared 30 s tilt, flip and shake script on guest time. Boards with an IMU model: `waveshare-amoled18-v2` (QMI8658, S3), `mosaico` (BMI270, S31; the two BMM150 magnetometers turn with it), and `custom` with `--device ...:bma400`, `bmi160`, `bmi270`, `bmm150`, `qmc5883l`, `qmc5883p`, `lis2mdl`, `lsm303dlhc-accel`, `lsm303dlhc-mag`, `lsm6ds3`, `mpu6500`, `mpu6886`, `mpu9250`, `aht10`, `aht20`, `lis3dh`, `lis2dw12` or `aht21` — on a bare board the same script is sampled at `cycle / CPU_HZ`, so it moves on guest time like a preset board's |
-| `--max-seconds S` | stop after this much emulated time, including all reboots; also applies to `--cooja` |
-| `--max-insns N` | cap scheduler work across all reboots (details below); unavailable with `--cooja`, which uses `--max-seconds` |
+| `--imu-motion N` | scripted IMU motion: 0 at rest, 1 the shared 30 s tilt, flip and shake script on guest time. Only `--board custom` on the S3 has IMU models (lsm6ds3, mpu6500/mpu6886/mpu9250, aht20 drift) |
+| `--max-seconds S` | stop after this much emulated time, including all reboots |
+| `--max-insns N` | cap scheduler work across all reboots (details below) |
 | `--i2s-tone PORT:HZ:AMPLITUDE` | continuous RX sine on I2S controller 0 or 1; amplitude 0..1, for example `0:1000:0.5`; repeat for multiple controllers |
 | `--mic-wav [PORT:]FILE` | a host WAV file as the microphone on I2S controller PORT (default 0): 16-bit integer PCM, mono or stereo (mono goes to both slots), any rate from 1 to 192 kHz, resampled to the firmware's RX rate by zero-order hold (no filter); other formats are refused. Played once from the first frame the receiver takes, then silence; repeat for several controllers |
 | `--script F` | host actions at emulated times (below) |
@@ -72,11 +67,6 @@ default too, with 16 MB of flash ([esp32p4.md](esp32p4.md)).
 | `--console usb\|uart0\|both\|all\|none`, `--console-prefix` | which consoles to print |
 | `--realtime` | pace to wall time without the UI |
 | `--web PORT [--web-dir DIR]` | browser UI (implies real time). With `--wifi` the page gets a Network panel: the station's Ethernet frames live (time, ↑ sent / ↓ received, a dissection summary from [dpkt-js](https://www.npmjs.com/package/dpkt-js) 0.1.0, vendored under web/vendor/dpkt-js and loaded when the panel is first opened or a row clicked; until then, length and hex), a filter, pause, clear, the dissection tree of a clicked frame and a pcap download of the frames the page received. They arrive as binary WebSocket messages `[5][dir: 0 sent, 1 received][emulated µs, u64 LE][frame]`, only while a page is connected; at most 512 frames or 1 MiB wait between pushes, the rest are dropped |
-| `--cam-image F`, `--cam-fps N` | camera source for boards with a camera |
-| `--cooja` (C6) | run as a Cooja-NG external mote: the lock-step NDJSON protocol on stdin/stdout, the guest console as `log` events, the 802.15.4 frames as `tx`/`rx`. Honors `--no-reboot` and `--max-seconds` (see [esp32c6.md](esp32c6.md), "Cooja-NG lock-step") |
-| `--cooja-slice-us N` | how long a busy guest runs before asking csim to step it again (default 100; `hello.args.slice_us` overrides). A transmission reaches csim's medium at the end of the slice it started in, so this bounds how late it is |
-| `--cooja-rx-timing start\|end` | what an `rx` at `t` is: the frame's start (default — csim hands a frame-consuming mote the frame when it starts: `t` is the first preamble byte, the SFD five byte times later, RX_DONE after the whole PPDU, the ACK 192 µs after that) or its end, complete at `t` |
-| `--cooja-verbose` | narrate the exchange on stderr |
 
 The legacy name `--max-insns` counts scheduler work, not total retired instructions. The
 default scheduler charges one unit per core 0 instruction or idle cycle advanced; another
@@ -228,80 +218,6 @@ the timeout expires. Raw counts and completed-conversion observations are expose
 through the [host ADC API](peripherals.md#host-adc-inputs). `--adc PIN` prints the last completed
 sample at exit; `--adc-raw PIN=COUNT` injects a 12-bit count before the run.
 
-## USB host (P4, S3, S31)
-
-`--usb-host FILE` plugs a host into the chip's USB-OTG port (the P4's high-speed one, the S3's
-full-speed one) and runs FILE's commands in
-order, one a line (`#` starts a comment), each taking the emulated time it takes on the bus while
-the firmware runs, within the run's `--max-insns` and `--max-seconds` and its reboot policy
-(`--no-reboot`, an app-mode Restart). The first command that fails ends the file, unless its line
-starts with `?`: then the failure is logged and the file goes on. A failure that leaves no device
-on the port drops the interface and the volume, as Linux's disconnect does. The run then goes on
-to its time limit.
-What each command did goes to stderr as `[usb-host] t=<seconds> ...`, and the end-of-run report
-adds a `[usb]` line with the core's and the host's counts. A time is at most a day (86400000 ms),
-a block count at most 65536 and a file at most 1 GiB; a larger value is a usage error.
-
-| Command | What the host does |
-| --- | --- |
-| `attach [timeout_ms]` | VBUS on, wait for the device to connect (10 s), debounce 100 ms, port reset, GET_DESCRIPTOR, SET_ADDRESS, the configuration and strings, SET_CONFIGURATION |
-| `detach`, `reset` | VBUS off; reset and enumerate again |
-| `port-reset` | Linux's `usb_reset_device`: reset, GET_DESCRIPTOR(64), reset, SET_ADDRESS to the same address, the descriptors read and compared, SET_CONFIGURATION again |
-| `suspend`, `resume`, `idle MS` | stop SOFs; drive resume for 20 ms; let time pass |
-| `rate MBPS` | cap the host's bulk payload per microframe (a slower host) |
-| `msc` | open the bulk-only mass-storage interface: GET MAX LUN, INQUIRY |
-| `recovery linux`, `recovery bot` | how a transport error or a timed-out command is recovered: Linux v6.12 usb-storage's port reset, its class reset only if that fails (the default), or BOT 1.0's reset recovery |
-| `timeout MS` | how long a command may take before the host aborts it (30000, sd's SD_TIMEOUT) |
-| `inject vbus-off MS` | VBUS goes MS from now, whatever the host is doing then; a transfer in flight ends disconnected |
-| `ready INTERVAL_MS TIMEOUT_MS` | TEST UNIT READY until it passes, REQUEST SENSE after each failure |
-| `poll INTERVAL_MS MS` | TEST UNIT READY every interval for a while, as a host polls a removable drive; a NOT READY seen here or by `ready` drops the mounted volume |
-| `capacity`, `mode-sense`, `prevent`, `allow`, `sync`, `eject` | READ CAPACITY(10), MODE SENSE(6), PREVENT ALLOW MEDIUM REMOVAL, SYNCHRONIZE CACHE(10) (a refusal is logged, not an error), START STOP UNIT with LoEj |
-| `read LBA COUNT`, `write LBA COUNT BYTE`, `verify LBA COUNT BYTE` | READ(10) (its hash), WRITE(10) of one byte value (hex), READ(10) and compare |
-| `mount`, `ls` | mount the FAT32 volume on the LUN (an MBR's partition or from LBA 0); list its root directory |
-| `fat-write NAME BYTES CHUNK_KIB [GAP_MS] [FAT_EVERY]` | write an 8.3 file of test bytes into the root directory in a vfat-like order: the directory entry, the data in chunks, the FAT sectors (both copies) after every FAT_EVERY chunks (1), then the entry's size and cluster and FSInfo. Chunk i is due GAP_MS·i after the start, as a fixed-rate source produces them; the log gives the rate overall and over the second half, the worst lateness against that schedule and whether the host kept up (never a whole chunk behind) |
-| `fat-read NAME` | read a file back; one this file wrote is compared with what it wrote |
-| `uart0 TEXT` | a line into the firmware's UART0 (its console) |
-| `cdc MS [TEXT]` | open the CDC-ACM interface (SET_LINE_CODING, DTR+RTS), send TEXT plus CR LF on its bulk OUT endpoint when given, and copy what the device sends to stdout for MS milliseconds |
-
-`examples/usb_msc-p4/host.txt` writes a file, ejects the drive, polls it while the
-example's application owns the card (MEDIUM NOT PRESENT) and takes it again.
-`examples/usb_msc-p4/faults.txt` meets faults: a command that times out mid-transfer,
-a port reset after an eject, and VBUS lost while a file is being written.
-
-## Co-processor (P4)
-
-`--coproc c6:KEY=VALUE,...` puts an ESP32-C6 on the P4's SDIO slot 1, wired as ESP-Hosted wires it
-on the reference board (CLK 18, CMD 19, D0-D3 14-17, the C6's EN on GPIO 54), and runs the two
-chips in lock-step on one clock ([esp32p4.md](esp32p4.md), "The co-processor"). The C6 boots
-from its mask ROM at power-up; `--wifi` attaches the virtual access point to its radio and `--net`
-the network behind it. Native only: the browser build has no co-processor.
-
-```sh
-esp32sim-p4 --flash-mb 2 --bootloader p4-bootloader.bin --ptable p4-ptable.bin --app wifi_station.bin \
-    --coproc c6:bootloader=c6-bootloader.bin,ptable=c6-ptable.bin,app=network_adapter.bin,otadata=ota_data_initial.bin,stub=bb_init=0,elf=network_adapter.elf \
-    --wifi ssid=esp32sim,psk=esp32sim-pass --max-seconds 6
-```
-
-| Key | Meaning |
-| --- | --- |
-| `bootloader=F`, `ptable=F`, `app=F` | the C6's images, at 0x0, 0x8000 and 0x10000 (`app` is required) |
-| `otadata=F[@OFFSET]` | the OTA data partition's image, at 0xD000 unless an offset follows (hex) |
-| `elf=F` (repeatable), `stub=SYMBOL[=value]` (repeatable) | the C6's symbols and function stubs, as `--elf` and `--stub` for a C6 run (a C6 radio run needs `stub=bb_init=0`) |
-| `rom=F` | the C6's mask ROM ELF (default: `esp32c6_rev0_rom.elf` found as for `--rom`) |
-| `flash-mb=N`, `mac=xx:..` | the C6's flash size (4) and efuse MAC (40:4c:ca:00:11:22) |
-| `en=N`, `en=!N` | the P4 GPIO the C6's EN follows (54): driven low holds the C6 in reset, driven high or not driven (the pull-up) lets it run; `!` inverts the line |
-| `slice-us=N` | the lock-step slice (10): how late, at most, the slave's SDIO interrupt reaches the P4 |
-| `console=F` | write the C6's console to F instead of stdout |
-| `fault=KIND@WHEN` (repeatable) | inject a fault on the SDIO link at a point the run fixes: `read-crc@N[:K]`, `read-timeout@N` (the Nth FIFO read fails after the slave gave its data, or at the block holding byte K), `reg-read-crc@N` (the Nth register-window read), `write-crc@N`, `write-nostatus@N` (the Nth FIFO write), `cmd-timeout@N`, `resp-crc@N` (the Nth command), `wedge@T` (the C6's CPU stops, its SDIO hardware answers on), `dead-bus@T`, `drop-irq@T` (one DAT1 edge unlatched), `spurious-irq@T+D`, `token-stall@T+D` (TOKEN1 shows no free buffer); T and D as `3.5s`, `200ms`, `1500us`. See [esp32p4.md](esp32p4.md), "Faults" |
-
-Both consoles go to stdout a line at a time, in the order the slices produced them: the P4's as
-they are (`[p4] ` in front with `--console-prefix`), the C6's UART0 with `[c6] ` in front. The
-end-of-run report adds the C6's lines (`[c6] stop:`, its SDIO counts, its WiFi and network counts)
-and `[cosim]` (slices, EN changes, P4 resets; when there are any, commands that found the C6
-ahead of them, EN pulses too short to reset it, and each fault with the time it fired). `--debug sdio` prints the C6 slave's commands and DMA,
-`--debug sdmmc` the P4 host's commands. `--max-seconds` is rounded up to a whole slice;
-`--max-insns` does not apply.
-
 ## Virtual BLE
 
 `--ble --elf firmware.elf` substitutes the controller lifecycle and legacy VHCI
@@ -384,57 +300,6 @@ to LL_VERSION_IND even without an ATT request. Pairing, CSA#2, PHY updates and
 optional LL procedures are unsupported. Register meanings and packet timing
 remain inferred/model choices. [EX213 evidence](evidence/ble-c3-connection/README.md)
 separates the historical probe-b field checks from unvalidated RF timing.
-
-## Live camera input
-
-For classic ESP32 use `--chip esp32 --board ai-thinker-cam --cam-image image.bmp`
-(BMP or PPM). This is a still source for OV2640 raw RGB565/YUV422 capture,
-with fixed approximate 10 FPS. A baseline JPEG file (`--cam-image photo.jpg`) is
-delivered verbatim to `PIXFORMAT_JPEG` firmware when its size equals the configured
-frame size; a malformed or non-baseline one is a usage error, and one of another
-size yields no frame (one `[camera] JPEG output` notice). Adjustable classic
-frame cadence is unsupported. The public-driver fixture and
-complete command are in [esp32.md](esp32.md#the-camera---board-ai-thinker-cam).
-The live stream, crop and adjustable FPS description below applies to the S3
-`waveshare-cam`, not the classic model.
-
-On `--board waveshare-cam`, `--cam-stream PATH --cam-size WIDTHxHEIGHT` reads
-consecutive RGB24 frames with no headers or row padding. Use `-` for stdin or a FIFO
-path for a producer in another process. Streaming enables real-time pacing, keeps only
-the latest complete input, and retains the last image at EOF. A truncated frame reports
-an error and leaves the previous image intact. This is a live source only: regular
-files are read as fast as possible, so the frames observed by firmware are not
-deterministic. Use `--cam-image` for deterministic still input. FIFO opening runs
-on the reader thread and never blocks emulator startup or shutdown. Input dimensions
-share the browser limit: an equivalent RGBA message must fit 8 MiB. This limit also applies to `--cam-image`. `--console` still selects firmware console output.
-
-For a macOS webcam, choose a video device with
-`ffmpeg -f avfoundation -list_devices true -i ''`, then replace `0` below with its index:
-
-```sh
-ffmpeg -f avfoundation -framerate 10 -video_size 640x480 -i '0:none' \
-  -an -pix_fmt rgb24 -f rawvideo - |
-  target/release/esp32sim --board waveshare-cam --boot rom \
-    --rom "$ROM" --bootloader "$BOOTLOADER" --ptable "$PTABLE" --app "$APP" \
-    --cam-stream - --cam-size 640x480 --no-dump
-```
-
-The firmware programs the OV5640 through SCCB. The model crops its sensor-array
-window, scales to its output dimensions with nearest-neighbour sampling, and emits
-RGB565 MSB first, YUYV422, or grayscale Y8. `--cam-image` still loads BMP or PPM;
-a live frame replaces that image through the same board hook. Without a host image,
-the configured sensor supplies black frames so firmware can initialize. `--cam-fps` controls
-emulated capture cadence independently of host updates. JPEG encoding and RAW Bayer
-are unsupported and produce no frame. Optical black pixels, ISP offsets, binning,
-mirror/flip, exposure and sensor clock calibration are not modeled.
-
-Camera crop/scale does not model ISP offsets (0x3810–0x3813), mirror/flip
-(0x3820/0x3821), or binning. Typical driver settings can differ from the sensor
-by about 2.5% horizontally and 1.6% vertically; mirror/flip is not applied.
-
-On classic ESP32, `touchpad <gpio> <0|1>` drives a capacitive pad separately
-from the panel's `touch <x> <y> <0|1>` action. For example, `0 touchpad 4 1`
-applies a touch at time zero. `adc` and `adcwave` also support classic ADC pads.
 
 ## I2S microphone input
 

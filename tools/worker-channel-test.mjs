@@ -93,7 +93,7 @@ for (const cost of [0, 1 / 24_000_000]) {
 
 // Execute each supported consumer's real handler against the real worker drain/ACK
 // protocol. Rendering is replaced by a recorder; messages retain FIFO delivery.
-for (const [path, end] of [['../web/emu.js', '  const queue ='], ['../tools/browser-benchmark/response.mjs', 'worker.onerror']]) {
+for (const [path, end] of [['../web/emu.js', '  const queue =']]) {
   const text = await readFile(new URL(path, import.meta.url), 'utf8');
   const handler = text.slice(text.indexOf('worker.onmessage ='), text.indexOf(end));
   const h = await harness(), rendered = [], acks = [];

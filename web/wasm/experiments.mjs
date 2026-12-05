@@ -68,11 +68,11 @@ export function experimentsFromParams(params, board) {
   // A bisect that drops a prerequisite also drops its dependent prices.
   if (dropped.includes(0)) dropped.push(1, 2, 3, 4, 7, 8);
   if (dropped.includes(2)) dropped.push(3, 4);
-  if (timing !== null && board && /^(esp32c[36]|c[36]|waveshare-c6-lcd147|c6-lcd147|lcd147)$/.test(board)) {
+  if (timing !== null && board && /^(esp32c[36]|c[36])$/.test(board)) {
     throw new Error('timing=hw requires an ESP32-S3 board');
   }
   const experiments = timing === null ? [] : HW.filter((_, n) => !dropped.includes(n)
-    && (n !== 6 || !board || ['waveshare-amoled18-v2', 'amoled18-v2'].includes(board))).map(entry => [...entry]);
+    && (n !== 6 || !board)).map(entry => [...entry]);
   if (params.has('quantum')) {
     const value = params.get('quantum');
     if (!/^[0-9]+$/.test(value) || !quantum(Number(value))) throw new Error('quantum must be a multiple of 64 from 64 to 4096');

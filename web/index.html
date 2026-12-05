@@ -7,15 +7,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>try{const t=localStorage.getItem('esp32sim-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
 <title>esp32sim — real ESP32 firmware in your browser, and a test bench for coding agents</title>
-<meta name="description" content="An instruction-level emulator for the ESP32, S3, C3, C6, P4 and S31 in Rust. Boots the real mask ROM, the real bootloader and unmodified firmware — in this browser tab, or on the command line as a deterministic hardware test bench for coding agents.">
+<meta name="description" content="An instruction-level emulator for the ESP32, S3, C3 and C6 in Rust. Boots the real mask ROM, the real bootloader and unmodified firmware — in this browser tab, or on the command line as a deterministic hardware test bench for coding agents.">
 <meta property="og:title" content="esp32sim — real ESP32 firmware in your browser">
-<meta property="og:description" content="Boot unmodified ESP32, S3, C3, C6, P4 and S31 firmware in a browser tab, or give a coding agent a deterministic board on the command line.">
+<meta property="og:description" content="Boot unmodified ESP32, S3, C3 and C6 firmware in a browser tab, or give a coding agent a deterministic board on the command line.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://mikroverk.github.io/esp32sim/">
 <meta property="og:image" content="https://mikroverk.github.io/esp32sim/assets/social-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="esp32sim: real ESP32 firmware in your browser, an emulated touch panel and Linux booting on an ESP32-S3">
+<meta property="og:image:alt" content="esp32sim: real ESP32 firmware in your browser">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/esp32sim-logo-icon.png">
 <style>
@@ -238,28 +238,21 @@
 <main>
 <section class="wrap hero" style="border-top:0">
   <div>
-    <span class="kicker">ESP32 · S3 · C3 · C6 · P4 · S31 — Xtensa and RISC-V</span>
+    <span class="kicker">ESP32 · S3 · C3 · C6 — Xtensa and RISC-V</span>
     <h1>Real ESP32 firmware.<br><span>In your browser.</span></h1>
-    <p class="lede">esp32sim is an instruction-level emulator for Espressif's ESP32-S3, C3, C6, P4, S31 and the classic ESP32, written in Rust. It boots the real mask ROM, the real bootloader and an unmodified application image — here in this tab, or on your command line as a hardware test bench that a coding agent can drive.</p>
+    <p class="lede">esp32sim is an instruction-level emulator for Espressif's ESP32-S3, C3, C6 and the classic ESP32, written in Rust. It boots the real mask ROM, the real bootloader and an unmodified application image — here in this tab, or on your command line as a hardware test bench that a coding agent can drive.</p>
     <div class="actions">
-      <a class="button primary" href="run.html?wasm&amp;fw=panel">Run the touch panel →</a>
+      <a class="button primary" href="run.html?wasm&amp;fw=hello">Run hello_world →</a>
       <a class="button secondary" href="#demos">All demos</a>
       <a class="button secondary" href="#agents">Use it with an agent</a>
     </div>
     <div class="facts"><span>ROM → bootloader → app</span><span>no patched firmware</span><span>no cloud, no accounts</span><span>MIT</span></div>
   </div>
   <div class="side">
-    <figure class="stage" style="margin:0">
-      <a class="device" href="run.html?wasm&amp;fw=panel" title="Run the Touch-LCD-4B energy panel"><img src="assets/demo-panel.webp" width="480" height="480" alt="The energy panel firmware's first page: a price histogram for the day and four tiles"></a>
-      <figcaption><b>A home-energy panel on an ESP32-S3</b>LVGL on a 480×480 touch display, as the emulator drew it 5 s after power-on. Tap it to boot it here.</figcaption>
-      <a class="run" href="run.html?wasm&amp;fw=panel">▶ Run it</a>
-    </figure>
     <aside class="latest" aria-labelledby="latest-h">
       <h2 id="latest-h">New in v0.4.0 <time datetime="2026-11-15">15 Nov 2026</time></h2>
       <ul>
-        <li><a href="run.html?wasm&amp;fw=s31-mosaico"><b>ESP32-S31 on Espressif's ESP-Mosaico:</b> the newest chip, its round AMOLED, touch and sensors, here in the browser</a></li>
-        <li><a href="run.html?wasm&amp;fw=p4-c6-hosted"><b>ESP32-P4:</b> two RISC-V cores, and WiFi through an emulated ESP32-C6 running ESP-Hosted</a></li>
-        <li><a href="https://github.com/mikroverk/esp32sim/blob/main/docs/cli.md"><b>esptool</b> flashes the S3, C3, C6 and P4 through the ROM, as on a real board</a></li>
+        <li><a href="https://github.com/mikroverk/esp32sim/blob/main/docs/cli.md"><b>esptool</b> flashes the S3, C3 and C6 through the ROM, as on a real board</a></li>
       </ul>
       <a class="all" href="https://github.com/mikroverk/esp32sim/releases/tag/v0.4.0">Release notes</a> <a class="all" href="#releases">Release history</a>
     </aside>
@@ -269,104 +262,15 @@
 <section id="demos"><div class="wrap">
   <div class="sec-head">
     <div><span class="kicker">Demos</span><h2>Pick something to boot.</h2></div>
-    <p>Every demo is a real firmware image booting through the real ROM inside this tab. Nothing runs on a server. The first load fetches the emulator (about 5 MB); firmware after that is small, except Linux's 16 MB flash and Pocket Tank's 7.6 MB model.</p>
+    <p>Every demo is a real firmware image booting through the real ROM inside this tab. Nothing runs on a server. The first load fetches the emulator (about 5 MB); firmware after that is small.6 MB model.</p>
   </div>
   <div class="grid">
-    <article class="card">
-      <a class="shot" href="run.html?wasm&amp;fw=panel"><img src="assets/demo-panel.webp" width="480" height="480" alt=""></a>
-      <div class="body"><div class="meta"><span>ESP32-S3</span><span>LVGL · touch · audio</span></div>
-        <h3>Touch-LCD-4B energy panel</h3>
-        <p>An LVGL home-energy panel on a 480×480 RGB display with GT911 touch. Swipe between pages, toggle tiles, then enable audio and play a SID tune from the last page.</p>
-        <div class="go"><a href="run.html?wasm&amp;fw=panel">Run →</a><a href="run.html?wasm&amp;fw=panel-sid">…with the SID player</a><span class="src">firmware: Joakim's esp32-screen</span></div></div>
-    </article>
-    <article class="card">
-      <a class="shot" href="run.html?wasm&amp;fw=pocket-tank"><img src="assets/demo-pocket-tank.webp" width="448" height="368" alt=""></a>
-      <div class="body"><div class="meta"><span>ESP32-S3</span><span>4-bit LLM · PIE SIMD</span></div>
-        <h3>Pocket Tank, an LLM aquarium</h3>
-        <p>A 14.3M-parameter transformer decides what each fish does, running from flash on the S3's PIE vector unit while the other core draws the tank. Slower than real time in a browser.</p>
-        <div class="go"><a href="run.html?wasm&amp;fw=pocket-tank">Run →</a><a class="src" href="https://github.com/mediacutlet/pocket-tank">source · MIT ↗</a></div></div>
-    </article>
-    <article class="card">
-      <a class="shot" href="run.html?wasm&amp;fw=linux-term"><pre>Starting network (background): OK
-Starting inetd: OK
-Starting cron: OK
-
-Welcome to Buildroot
-buildroot login: <i>root</i>
-Password:
-# <i>uname -a</i>
-<b>Linux buildroot 6.11.0 #1 PREEMPT xtensa GNU/Linux</b>
-# █</pre></a>
-      <div class="body"><div class="meta"><span>ESP32-S3</span><span>Linux 6.11 · xterm.js</span></div>
-        <h3>Linux in a real terminal</h3>
-        <p>Linux-on-esp32-S3: the network adapter on core 0, Linux executing in place from flash on core 1. Log in as root, run top, edit in vi, start MicroPython.</p>
-        <div class="go"><a href="run.html?wasm&amp;fw=linux-term">Open terminal →</a><a href="run.html?wasm&amp;fw=linux">raw console</a><a class="src" href="https://github.com/svermigo/Linux-on-esp32-S3">source · GPL-3.0 ↗</a></div></div>
-    </article>
-    <article class="card">
-      <a class="shot" href="run.html?wasm&amp;fw=atech"><img src="assets/demo-atech.webp" width="480" height="240" alt=""></a>
-      <div class="body"><div class="meta"><span>ESP32-S3</span><span>encoder · LEDs · SID</span></div>
-        <h3>Pocket Synth on the Atech 14-port board</h3>
-        <p>Arduino firmware with an ST7735 display, a WS2812 ring, an encoder and buttons. Turn the knob, press the buttons, hear the SID voice. The jukebox variant plays real C64 tunes.</p>
-        <div class="go"><a href="run.html?wasm&amp;fw=atech">Play →</a><a href="run.html?wasm&amp;fw=atech-sid">C64 jukebox</a><a class="src" href="https://github.com/joakimeriksson/atech-firmware">source ↗</a></div></div>
-    </article>
-    <article class="card">
-      <a class="shot" href="run.html?wasm&amp;fw=tdisplay-prices"><img src="assets/demo-tdisplay.webp" width="720" height="405" alt=""></a>
-      <div class="body"><div class="meta"><span>ESP32 (classic)</span><span>MicroPython · ST7789 · LX6</span></div>
-        <h3>Spot prices on a TTGO T-Display</h3>
-        <p>Stock MicroPython v1.29.0 booted by the mask ROM on the original dual-core ESP32, running a pure-Python spot-price app on the LilyGO T-Display's ST7789 over VSPI. Demo data from its own filesystem, since the browser has no sockets; the two buttons are below the panel.</p>
-        <div class="go"><a href="run.html?wasm&amp;fw=tdisplay-prices">Run →</a><a class="src" href="https://github.com/mikroverk/esp32sim/tree/main/examples/ttgo-tdisplay">source · MIT ↗</a></div></div>
-    </article>
-    <article class="card">
-      <a class="shot" href="run.html?wasm&amp;fw=tdisplay-schematik"><img src="assets/demo-schematik-tdisplay.webp" width="240" height="135" alt="Schematik T-Display on the emulated T-Display"></a>
-      <div class="body"><div class="meta"><span>ESP32 (classic)</span><span>Arduino · ST7789 · buttons</span></div>
-        <h3>Schematik T-Display</h3>
-        <p>A little hardware optimism on a TTGO T-Display. GPIO35 cycles through the schematik wordmark, four fun lines and emulator specs; GPIO0 powers off into deep sleep and wakes back to the wordmark.</p>
-        <div class="go"><a href="run.html?wasm&amp;fw=tdisplay-schematik">Run →</a><a class="src" href="https://github.com/mikroverk/esp32sim/tree/main/examples/schematik-tdisplay">source · MIT ↗</a></div></div>
-    </article>
-    <article class="card">
-      <a class="shot" href="run.html?wasm&amp;fw=c6-energy-scan"><img src="assets/demo-c6-energy-scan.webp" width="960" height="516" alt=""></a>
-      <div class="body"><div class="meta"><span>ESP32-C6</span><span>802.15.4 · ST7789 · RISC-V</span></div>
-        <h3>802.15.4 energy scanner</h3>
-        <p>The Waveshare C6-LCD-1.47 scanning channels 11–26 with energy detect from the emulated radio, LVGL over SPI and DMA, the WS2812 blinking per scan. Press BOOT for single-channel mode.</p>
-        <div class="go"><a href="run.html?wasm&amp;fw=c6-energy-scan">Run →</a><a class="src" href="https://github.com/joakimeriksson/esp32">source ↗</a></div></div>
-    </article>
-    <article class="card">
-      <a class="shot" href="run.html?wasm&amp;fw=s31-mosaico"><img src="assets/demo-s31-mosaico.webp" width="480" height="480" alt="" style="border-radius:50%;aspect-ratio:1;width:auto;height:100%"></a>
-      <div class="body"><div class="meta"><span>ESP32-S31</span><span>LVGL · touch · IMU</span></div>
-        <h3>ESP-Mosaico compass</h3>
-        <p>Espressif's newest chip on its ESP-Mosaico board: LVGL through the board's own BSP on the round 480×480 AMOLED, a compass needle from the magnetometer and a rolling ball from the accelerometer while the board is turned. Tap it; the AI button recolours it and buzzes the motor.</p>
-        <div class="go"><a href="run.html?wasm&amp;fw=s31-mosaico">Run →</a><a class="src" href="https://github.com/mikroverk/esp32sim/tree/main/examples/mosaico-demo">source · MIT ↗</a></div></div>
-    </article>
-    <article class="card">
-      <a class="shot" href="run.html?wasm&amp;fw=p4-lcd35-synth"><img src="assets/demo-p4-lcd35-synth.webp" width="480" height="320" alt="The Scintilla synth's first page: preset, octave, volume and a keyboard"></a>
-      <div class="body"><div class="meta"><span>ESP32-P4</span><span>LVGL · touch · audio</span></div>
-        <h3>Scintilla synth on the P4</h3>
-        <p>The Elka Synthex in integer C on the Waveshare ESP32-P4-WIFI6-Touch-LCD-3.5: LVGL on the ST7796, FT5x06 touch and the ES8311 codec. Enable audio, play the keys, tap the red display for 80 presets. Slower than real time in a browser.</p>
-        <div class="go"><a href="run.html?wasm&amp;fw=p4-lcd35-synth">Play →</a><a href="run.html?wasm&amp;fw=p4-c6-hosted">WiFi through a C6</a><a class="src" href="https://github.com/joakimeriksson/esp32">source · GPL-3.0 ↗</a></div></div>
-    </article>
-    <article class="card">
-      <a class="shot" href="run.html?wasm&amp;fw=c6-rpl-net"><div style="width:100%"><div class="net"><div class="mote"><i></i>node 1</div><div class="air"><span>UDP over 6LoWPAN · RPL</span></div><div class="mote"><i></i>node 2</div></div>
-        <pre style="height:auto;margin-top:16px">[I] RPL: created DAG with instance ID 0, DAG ID fd00::ff:fe00:1, rank 128
-[I] RPL: sending a multicast-DIO with rank 128 to ff02::1a
-[I] RPL: received a unicast-DIO from fe80::ff:fe00:2, instance_id 0 …</pre></div></a>
-      <div class="body"><div class="meta"><span>2 × ESP32-C6</span><span>Contiki-NG · IPv6</span></div>
-        <h3>A radio network in one tab</h3>
-        <p>Two emulated C6 motes on one 802.15.4 medium: Contiki-NG's rpl-udp server as the DAG root and a client that joins, then sends a UDP request every 10 s and gets a reply. Hardware ACKs included.</p>
-        <div class="go"><a href="run.html?wasm&amp;fw=c6-rpl-net">Start network →</a><a href="run.html?wasm&amp;fw=c6-contiki-net">two broadcasters</a><a class="src" href="https://github.com/joakimeriksson/contiki-ng-esp32">source ↗</a></div></div>
-    </article>
     <article class="card">
       <a class="shot" href="run.html?wasm&amp;fw=c6-wifi"><img src="assets/demo-c6-wifi.webp" width="640" height="513" alt="The Network panel: the station's DHCP, ARP and ICMP frames, both ways"></a>
       <div class="body"><div class="meta"><span>ESP32-C6</span><span>WiFi · DHCP · pcap</span></div>
         <h3>Watch the WiFi traffic</h3>
         <p>A station firmware scans two virtual access points and three networks around them, joins one with WPA2, takes a DHCP lease and pings the gateway. The Network panel lists every frame both ways, dissects the one you click and saves them all as a pcap.</p>
-        <div class="go"><a href="run.html?wasm&amp;fw=c6-wifi">Run →</a><a href="run.html?wasm&amp;fw=p4-c6-hosted">a P4 through its C6</a><a class="src" href="https://github.com/mikroverk/esp32sim/tree/main/examples/c6-wifi-station">source · MIT ↗</a></div></div>
-    </article>
-    <article class="card">
-      <a class="shot" href="run.html?wasm&amp;fw=c6-xiao"><img src="assets/demo-c6-xiao.webp" width="664" height="436" alt="The XIAO's user LED lit and its console reporting the BOOT button pressed"></a>
-      <div class="body"><div class="meta"><span>ESP32-C6</span><span>GPIO · LED · button</span></div>
-        <h3>Seeed Studio XIAO ESP32-C6</h3>
-        <p>Our blink firmware on Seeed's XIAO: the low-active user LED on GPIO 15 lights while the pin sinks current, and the BOOT button on GPIO 9 reads back. The script presses it at 2 s; the page's BOOT button presses it too.</p>
-        <div class="go"><a href="run.html?wasm&amp;fw=c6-xiao">Run →</a><a class="src" href="https://github.com/mikroverk/esp32sim/tree/main/examples/xiao-esp32c6">source · MIT ↗</a></div></div>
+        <div class="go"><a href="run.html?wasm&amp;fw=c6-wifi">Run →</a><a class="src" href="https://github.com/mikroverk/esp32sim/tree/main/examples/c6-wifi-station">source · MIT ↗</a></div></div>
     </article>
   </div>
   <div class="all" id="alldemos"><noscript><p><a href="run.html?wasm">Every demo is listed on the emulator page.</a></p></noscript></div>
@@ -398,7 +302,7 @@ Password:
 $ idf.py build
 
 <span class="c"># run it 8 emulated seconds with a script of touches, keep the display</span>
-$ esp32sim <b>--board</b> waveshare-lcd4b <b>--boot</b> rom \
+$ esp32sim <b>--board</b> none <b>--boot</b> rom \
     <b>--bootloader</b> build/bootloader/bootloader.bin \
     <b>--ptable</b> build/partition_table/partition-table.bin \
     <b>--app</b> build/app.bin <b>--elf</b> build/app.elf \
@@ -425,13 +329,13 @@ $ esp32sim <b>--board</b> waveshare-lcd4b <b>--boot</b> rom \
 <section id="inside"><div class="wrap">
   <div class="sec-head">
     <div><span class="kicker">What's inside</span><h2>Software that behaves like the chip.</h2></div>
-    <p>Six SoCs across both of Espressif's CPU architectures. Most of the SoC model is shared; only the CPU crates are separate. The numbers are from the README and its tests.</p>
+    <p>Four SoCs across both of Espressif's CPU architectures. Most of the SoC model is shared; only the CPU crates are separate. The numbers are from the README and its tests.</p>
   </div>
   <div class="chips">
     <div class="chip"><h3>ESP32-S3 <small>mature</small></h3><dl>
       <dt>CPU</dt><dd>2 × Xtensa LX7 @ 240 MHz, PIE SIMD</dd>
       <dt>Boots</dt><dd>ROM → bootloader → FreeRTOS → app</dd>
-      <dt>Boards</dt><dd>ST7735, ST7701S 480×480 + touch, AMOLED 1.8, M5Stack StopWatch, WS2812, camera, I²S audio</dd>
+      <dt>Boards</dt><dd>bare module, or a custom board wired with --device (I²C sensors, SPI/QSPI panels, WS2812)</dd>
       <dt>Wi-Fi</dt><dd>virtual APs and networks around them, WPA2, DHCP/DNS/NTP, NAT to the real network, HTTPS, pcap</dd>
       <dt>Speed</dt><dd>block interpreter + AArch64 JIT, ~150–240 Minsn/s</dd>
       <dt>vs silicon</dt><dd>JTAG lock-step, 8000 steps, 0 PC divergences</dd>
@@ -439,7 +343,7 @@ $ esp32sim <b>--board</b> waveshare-lcd4b <b>--boot</b> rom \
     <div class="chip"><h3>ESP32 (classic) <small>early</small></h3><dl>
       <dt>CPU</dt><dd>2 × Xtensa LX6 @ 240 MHz, on the S3's Xtensa core crate</dd>
       <dt>Boots</dt><dd>ECO3 ROM → bootloader → FreeRTOS → app; stock MicroPython</dd>
-      <dt>Boards</dt><dd>LilyGO TTGO T-Display, the ESP32-2432S028 Cheap Yellow Display (ILI9341 + touch), Ulanzi TC001 (32×8 WS2812), AI-Thinker ESP32-CAM (OV2640, raw capture)</dd>
+      <dt>Boards</dt><dd>bare module, or a board in another process over a socket</dd>
       <dt>Wi-Fi</dt><dd>the same virtual APs: WPA2, DHCP, NAT; MicroPython joins and fetches over HTTPS; or the guest as the access point, joined by a virtual station</dd>
       <dt>Inside</dt><dd>UART, I²C, LEDC, SPI + DMA, RMT, AES/SHA/RSA, ADC/DAC/touch pads, I²S RX and camera, 4 MB PSRAM, BLE</dd>
       <dt>Not yet</dt><dd>double-precision FPU arithmetic, a recorded comparison with a board</dd>
@@ -455,26 +359,10 @@ $ esp32sim <b>--board</b> waveshare-lcd4b <b>--boot</b> rom \
     <div class="chip"><h3>ESP32-C6 <small>draft</small></h3><dl>
       <dt>CPU</dt><dd>1 × RISC-V RV32IMAC @ 160 MHz</dd>
       <dt>Boots</dt><dd>ROM → bootloader → FreeRTOS → app</dd>
-      <dt>Boards</dt><dd>Waveshare C6-LCD-1.47: ST7789 172×320 over SPI + DMA, WS2812, an 802.15.4 MAC with a shared medium; Seeed XIAO ESP32-C6: user LED, BOOT button</dd>
+      <dt>Boards</dt><dd>bare module, console only; an 802.15.4 MAC with a shared medium</dd>
       <dt>Wi-Fi</dt><dd>the same virtual APs and networks around them: scan, WPA2, DHCP, NAT</dd>
       <dt>Decoder</dt><dd>126 k instructions vs objdump, 0 mismatches</dd>
       <dt>vs silicon</dt><dd>console diff, 203/204 lines identical</dd>
-    </dl></div>
-    <div class="chip"><h3>ESP32-P4 <small>draft</small></h3><dl>
-      <dt>CPU</dt><dd>2 × RISC-V RV32IMAFC @ 360 MHz, CLIC; rev &lt; 3 and ≥ 3</dd>
-      <dt>Boots</dt><dd>ROM → bootloader → FreeRTOS → app on one or both cores</dd>
-      <dt>Boards</dt><dd>Waveshare ESP32-P4-WIFI6-Touch-LCD-3.5: ST7796 320×480 over SPI + AXI-GDMA, FT5x06 touch, ES8311 audio</dd>
-      <dt>Wi-Fi</dt><dd>no radio on the chip: an emulated ESP32-C6 on SDIO runs the unmodified ESP-Hosted slave, in lock-step</dd>
-      <dt>Inside</dt><dd>SD/MMC host and SD card, high-speed USB-OTG with a host on the other end, esptool flashing</dd>
-      <dt>Not yet</dt><dd>MIPI-DSI, DMA2D and PPA for the MIPI display boards; Xesppie</dd>
-    </dl></div>
-    <div class="chip"><h3>ESP32-S31 <small>draft</small></h3><dl>
-      <dt>CPU</dt><dd>2 × RISC-V RV32IMAFC @ 320 MHz with Zb*, Zc*, hardware loops and the PIE subset</dd>
-      <dt>Boots</dt><dd>ROM → bootloader → FreeRTOS → app, ESP-IDF v6.1</dd>
-      <dt>Boards</dt><dd>Espressif ESP-Mosaico: CO5300 480×480 AMOLED over QSPI, touch, ES8311 audio and mic, IMU and magnetometers, keys, motor</dd>
-      <dt>Wi-Fi</dt><dd>the same virtual APs: scan, WPA2 through the AES block, DHCP, NAT; OTA updates</dd>
-      <dt>Firmware</dt><dd>the Mosaico's factory firmware (ESP-Claw) runs to its home screen</dd>
-      <dt>Not yet</dt><dd>a recorded comparison with a board</dd>
     </dl></div>
   </div>
   <div class="doclinks">
@@ -485,8 +373,6 @@ $ esp32sim <b>--board</b> waveshare-lcd4b <b>--boot</b> rom \
     <a href="https://github.com/mikroverk/esp32sim/blob/main/docs/esp32.md">classic ESP32 status</a>
     <a href="https://github.com/mikroverk/esp32sim/blob/main/docs/esp32c3.md">C3 status</a>
     <a href="https://github.com/mikroverk/esp32sim/blob/main/docs/esp32c6.md">C6 status</a>
-    <a href="https://github.com/mikroverk/esp32sim/blob/main/docs/esp32p4.md">P4 status</a>
-    <a href="https://github.com/mikroverk/esp32sim/blob/main/docs/esp32s31.md">S31 status</a>
     <a href="https://github.com/mikroverk/esp32sim/blob/main/docs/decisions.md">decisions</a>
   </div>
 </div></section>
@@ -543,7 +429,7 @@ $ esp32sim <b>--board</b> waveshare-lcd4b <b>--boot</b> rom \
 
 <footer><div class="wrap">
   <div class="row"><a href="https://github.com/mikroverk/esp32sim">source</a><a href="https://github.com/mikroverk/esp32sim#readme">README</a><a href="https://github.com/mikroverk/esp32sim/blob/main/LICENSE">MIT license</a><a href="https://github.com/mikroverk/esp32sim/releases">releases</a></div>
-  <p>Third-party pieces on this site: the mask ROM ELFs (Apache-2.0, espressif/esp-rom-elfs), the Linux flash image (GPL-3.0, svermigo/Linux-on-esp32-S3), Pocket Tank (MIT, mediacutlet/pocket-tank), the MicroPython ESP32_GENERIC image (MIT, micropython.org) with Russ Hughes's st7789py driver and fonts (MIT, russhughes/st7789py_mpy), xterm.js (MIT), dpkt-js for the Network panel (BSD-3-Clause, vendored in vendor/dpkt-js), the Scintilla synth for the ESP32-P4 (GPL-3.0, joakimeriksson/esp32; licences in wasm/fw/public/p4-scintilla-NOTICE.txt). The demos run entirely in your browser.</p>
+  <p>Third-party pieces on this site: the mask ROM ELFs (Apache-2.0, espressif/esp-rom-elfs), xterm.js (MIT), dpkt-js for the Network panel (BSD-3-Clause, vendored in vendor/dpkt-js). The demos run entirely in your browser.</p>
 </div></footer>
 
 <script>
@@ -555,10 +441,10 @@ function toggleTheme() {
 }
 // The complete demo list, from the same catalogue the emulator page uses, grouped by chip.
 fetch('wasm/fw/demos.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).then(demos => {
-  const groups = { esp32: ['ESP32', []], s3: ['ESP32-S3', []], c3: ['ESP32-C3', []], c6: ['ESP32-C6', []], p4: ['ESP32-P4', []], s31: ['ESP32-S31', []] };
+  const groups = { esp32: ['ESP32', []], s3: ['ESP32-S3', []], c3: ['ESP32-C3', []], c6: ['ESP32-C6', []] };
   let parent = null;
   for (const d of demos) {
-    const chip = /^c3-/.test(d.fw) ? 'c3' : /^c6-/.test(d.fw) ? 'c6' : /^p4-/.test(d.fw) ? 'p4' : /^s31-/.test(d.fw) ? 's31' : /^(tdisplay|classic)-/.test(d.fw) ? 'esp32' : 's3';
+    const chip = /^c3-/.test(d.fw) ? 'c3' : /^c6-/.test(d.fw) ? 'c6' : /^classic-/.test(d.fw) ? 'esp32' : 's3';
     const cont = d.title.startsWith('…');
     const li = document.createElement('li');
     const a = document.createElement('a'); a.href = 'run.html?wasm&fw=' + encodeURIComponent(d.fw); a.title = d.note || '';

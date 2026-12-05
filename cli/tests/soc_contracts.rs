@@ -3,12 +3,11 @@ use esp_soc::{Soc, SocBus};
 
 const FLASH_SIZE: usize = 0x20000;
 
-fn buses() -> [Box<dyn SocBus>; 4] {
+fn buses() -> [Box<dyn SocBus>; 3] {
     [
         Box::new(esp32c3::bus::SocBus::new(FLASH_SIZE, [0; 6])),
         Box::new(esp32c6::bus::SocBus::new(FLASH_SIZE, [0; 6])),
         Box::new(esp32s3::bus::SocBus::new(FLASH_SIZE, 0, [0; 6])),
-        Box::new(esp32p4::bus::SocBus::new(FLASH_SIZE, [0; 6], (1, 0))),
     ]
 }
 
@@ -49,7 +48,7 @@ fn check_last_flash_page(bus: &mut dyn SocBus, window_end: u32, page_size: usize
 
 #[test]
 fn mapped_segments_must_fit_the_whole_virtual_window() {
-    let ends = [esp32c3::bus::IBUS_HIGH, esp32c6::bus::FLASH_HIGH, esp32s3::bus::IBUS_HIGH, esp32p4::bus::FLASH_HIGH];
+    let ends = [esp32c3::bus::IBUS_HIGH, esp32c6::bus::FLASH_HIGH, esp32s3::bus::IBUS_HIGH];
     for (mut bus, end) in buses().into_iter().zip(ends) {
         check_last_flash_page(&mut *bus, end, 0x10000);
     }
@@ -114,32 +113,12 @@ fn c6_plic_and_intpri_share_host_input_interrupt_state() {
     assert!(bus.irq_dirty);
 }
 
-/// The P4's sources reach each core's CLIC through its interrupt matrix, and the CLIC's candidate
-/// is presented to the core as line, level and the hardware-vectoring attribute.
-#[test]
-fn p4_host_input_reaches_the_core_through_the_clic() {
-    let mut bus = esp32p4::bus::SocBus::new(1, [0; 6], (1, 0));
-    let source = esp32p4::periph::src::USB_SERIAL_JTAG as u32;
-    bus.periph.write32(0x500d_6000 + source * 4, 16 + 3);
-    bus.periph.write32(0x2080_1000 + (16 + 3) * 4, 1 << 8 | 1 << 16 | 1 << 29);
-    bus.periph.usb.int_ena = 1 << 2;
-    bus.irq_dirty = false;
-    bus.serial_input(b"a");
-    assert!(bus.irq_dirty);
-    bus.refresh_irq();
-    let mut pending = [None, None];
-    esp32p4::P4::irqs(&bus, &mut pending);
-    assert_eq!(pending, [Some(3 | 0x3f << 8 | 1 << 16), None]);
-    assert_eq!(bus.irq_sources_of(0, 3), [source as usize]);
-}
-
 /// Host bytes the USB-Serial/JTAG console had no room for are counted and named on the end-of-run
 /// report, on every chip that has it; a run that dropped none prints nothing about it. The count
 /// is for the whole run: a chip reset keeps it.
 #[test]
 fn dropped_usb_serial_input_shows_in_the_report() {
-    let s31: Box<dyn SocBus> = Box::new(esp32s31::SocBus::new(FLASH_SIZE, [0; 6]));
-    for mut bus in buses().into_iter().chain([s31]) {
+    for mut bus in buses() {
         bus.serial_input(b"a");
         assert!(!bus.report().contains("usb-serial-jtag"), "{}", bus.report());
         bus.serial_input(&vec![b'x'; esp_periph::usb_serial_jtag::RX_QUEUE_MAX * 2]);
@@ -154,13 +133,11 @@ fn dropped_usb_serial_input_shows_in_the_report() {
 }
 
 /// A host line longer than one USB packet reaches the guest whole on every chip, packet after
-/// packet as the guest reads them out, and nothing about it shows on the report. The S31 used to
-/// refuse every packet but the first, since the host sends them all before the guest can read.
+/// packet as the guest reads them out, and nothing about it shows on the report.
 #[test]
 fn a_long_usb_serial_line_arrives_whole() {
-    let s31: Box<dyn SocBus> = Box::new(esp32s31::SocBus::new(FLASH_SIZE, [0; 6]));
-    let bases = [0x6004_3000, 0x6000_f000, 0x6003_8000, 0x500d_2000, 0x2039_1000];
-    for (mut bus, base) in buses().into_iter().chain([s31]).zip(bases) {
+    let bases = [0x6004_3000, 0x6000_f000, 0x6003_8000];
+    for (mut bus, base) in buses().into_iter().zip(bases) {
         let mut line: Vec<u8> = (0..200).map(|i| b'a' + (i % 26) as u8).collect();
         line.push(b'\n');
         bus.serial_input(&line);
@@ -176,11 +153,10 @@ fn a_long_usb_serial_line_arrives_whole() {
 #[test]
 fn uart_input_room_follows_the_uart_that_is_fed() {
     const ROOM: usize = (64 << 10) + 128; // esp_periph::uart's HOST_QUEUE_MAX plus the 128-byte RX FIFO
-    let buses: [(&str, Box<dyn SocBus>); 5] = [
+    let buses: [(&str, Box<dyn SocBus>); 4] = [
         ("esp32", Box::new(esp32::bus::SocBus::new(FLASH_SIZE, [0; 6]))),
         ("c3", Box::new(esp32c3::bus::SocBus::new(FLASH_SIZE, [0; 6]))),
         ("c6", Box::new(esp32c6::bus::SocBus::new(FLASH_SIZE, [0; 6]))),
-        ("p4", Box::new(esp32p4::bus::SocBus::new(FLASH_SIZE, [0; 6], (1, 0)))),
         ("s3", Box::new(esp32s3::bus::SocBus::new(FLASH_SIZE, 0, [0; 6]))),
     ];
     for (chip, mut bus) in buses {

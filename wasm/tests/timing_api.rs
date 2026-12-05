@@ -20,7 +20,7 @@ impl Drop for Emulator {
 #[test]
 fn prices_require_approximate_scheduler_not_just_a_cost_model() {
     for cost_model in [false, true] {
-        let e = Emulator::new("atech14");
+        let e = Emulator::new("none");
         // SAFETY: all calls exclusively borrow the live handle and retain no pointers.
         unsafe {
             if cost_model { assert_eq!(esp32sim_set_approximate_timing(e.0), 0); }
@@ -39,7 +39,7 @@ fn prices_require_approximate_scheduler_not_just_a_cost_model() {
 
 #[test]
 fn cache_order_and_modes_are_validated_before_configuration() {
-    let e = Emulator::new("atech14");
+    let e = Emulator::new("none");
     // SAFETY: all calls exclusively borrow the live handle.
     unsafe {
         assert_eq!(esp32sim_set_approximate_jit_timing(e.0, 1, 512), 0);
@@ -70,7 +70,7 @@ fn cache_order_and_modes_are_validated_before_configuration() {
 
 #[test]
 fn preboot_prices_and_scheduler_cannot_be_detached() {
-    let e = Emulator::new("atech14");
+    let e = Emulator::new("none");
     // SAFETY: all calls exclusively borrow the live handle.
     unsafe {
         assert_eq!(esp32sim_set_quantum(e.0, 128), 0);
@@ -93,7 +93,7 @@ fn preboot_prices_and_scheduler_cannot_be_detached() {
 
 #[test]
 fn wait_query_does_not_alias_invalid_cores() {
-    for board in ["atech14", "esp32c3", "esp32c6"] {
+    for board in ["none", "esp32c3", "esp32c6"] {
         let e = Emulator::new(board);
         // SAFETY: all queries exclusively borrow the live handle.
         unsafe {
@@ -102,7 +102,7 @@ fn wait_query_does_not_alias_invalid_cores() {
             }
             for core in [0, 1] {
                 let wait = esp32sim_approximate_cache_wait(e.0, core);
-                if board == "atech14" { assert_eq!(wait, 0.0); }
+                if board == "none" { assert_eq!(wait, 0.0); }
                 else { assert!(wait.is_nan()); }
             }
         }
@@ -111,7 +111,7 @@ fn wait_query_does_not_alias_invalid_cores() {
 
 #[test]
 fn excessive_prices_are_rejected_before_mutation() {
-    let e = Emulator::new("atech14");
+    let e = Emulator::new("none");
     // SAFETY: all calls exclusively borrow this wrapper's live emulator.
     unsafe {
         assert_eq!(esp32sim_set_approximate_jit_timing(e.0, 1, 512), 0);

@@ -65,8 +65,6 @@ fn supported_network_board_aliases_keep_the_selected_board() {
     let mut net = Network::new();
     for (name, canonical) in [
         ("none", "none"), ("bare", "none"),
-        ("waveshare-c6-lcd147", "waveshare-c6-lcd147"),
-        ("c6-lcd147", "waveshare-c6-lcd147"), ("lcd147", "waveshare-c6-lcd147"),
     ] {
         let index = net.add([0; 6], 1 << 20, 0, 0.0, 0.0, name).unwrap();
         assert_eq!(net.nodes[index].m.bus.board.name(), canonical);

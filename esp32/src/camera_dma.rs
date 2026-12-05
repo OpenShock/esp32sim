@@ -1,6 +1,14 @@
 //! Scheduled classic camera transport. Uses the native I2S channel and its one
 //! internal-DRAM adapter; no S3 GDMA registers or second descriptor walker.
-use crate::{board::aithinker::{ARM_WINDOW, FRAME_CYCLES, VSYNC_CYCLES}, bus::SocBus, camera_fifo::CameraFifo};
+use crate::{bus::SocBus, camera_fifo::CameraFifo};
+
+/// Approximate 10Hz frame cadence, with a 1ms active-high blanking pulse.
+/// Not a sensor/PCLK timing claim. In particular the driver's 1us ISR check
+/// must still see the pulse (esp32-camera v2.1.4 ll_cam.c:212-242).
+pub const FRAME_CYCLES: u64 = crate::periph::CPU_HZ / 10;
+pub const VSYNC_CYCLES: u64 = crate::periph::CPU_HZ / 1000;
+/// Approximate frame-start back porch; not an OV2640/PCLK timing claim.
+pub const ARM_WINDOW: u64 = VSYNC_CYCLES;
 use std::sync::Arc;
 
 type Frame = Arc<Vec<u8>>;

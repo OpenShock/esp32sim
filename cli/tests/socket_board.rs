@@ -1035,6 +1035,4 @@ fn guest_reset_reaches_the_board_on_every_chip() {
     check!(esp32s3::machine([0; 6]), true);
     check!(esp32c3::machine([0; 6], 4 << 20), true);
     check!(esp32c6::machine([0; 6], 4 << 20), true);
-    check!(esp32p4::machine_rev::<esp32p4::RevLt3>([0; 6], 16 << 20), true);
-    check!(esp32s31::machine([0; 6], 2 << 20), false);
 }

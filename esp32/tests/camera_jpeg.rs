@@ -130,23 +130,6 @@ fn browser_style_three_component_jfif() {
 }
 
 #[test]
-fn loader_kind_7_takes_jpeg_with_typed_errors() {
-    // The browser's picture input (wasm loader kind 7) shares this dispatch.
-    let mut m = esp32::machine([2, 0, 0, 0, 0, 1], 4 << 20);
-    m.bus.board = esp32::board::make_board("ai-thinker-cam").unwrap();
-    m.bus.attach_board_devices();
-    let jpeg = host("qvga-a.jpg");
-    assert_eq!(m.load_input(esp_soc::LoadKind::CameraPicture, &jpeg), Ok(()));
-    let malformed = m.load_input(esp_soc::LoadKind::CameraPicture, &jpeg[..jpeg.len() - 1]);
-    assert_eq!(malformed, Err(JpegError::Malformed.to_string()));
-    // PPM still goes to the raw picture path.
-    assert_eq!(m.load_input(esp_soc::LoadKind::CameraPicture, b"P6\n1 1\n255\n\xff\x00\x00"), Ok(()));
-    // A board whose camera has no JPEG input says so.
-    let mut bare = esp32::machine([2, 0, 0, 0, 0, 1], 4 << 20);
-    assert_eq!(bare.load_input(esp_soc::LoadKind::CameraPicture, &jpeg), Err(JpegError::Unsupported.to_string()));
-}
-
-#[test]
 #[ignore = "ESP32SIM_ROM_DIR must contain esp32_rev300_rom.elf"]
 fn public_driver_jpeg_dram_single_framebuffer() {
     run("jpeg.bin", false);

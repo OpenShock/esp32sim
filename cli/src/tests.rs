@@ -1,17 +1,31 @@
 use super::*;
 
 #[test]
-fn stopwatch_memory_defaults_preserve_other_boards_and_explicit_overrides() {
-    for (board, flash, psram) in [("stopwatch", 16, 8), ("waveshare-amoled18-v2", 8, 2)] {
-        let options = parse(&["esp32sim".into(), "--board".into(), board.into()], "esp32s3");
-        let machine = setup_s3(&options);
-        assert_eq!(machine.bus.flash.len(), flash << 20);
-        assert_eq!(machine.bus.psram.len(), psram << 20);
-    }
-    let options = parse(&["esp32sim".into(), "--board".into(), "stopwatch".into(), "--flash-mb".into(), "8".into(), "--psram-mb".into(), "2".into()], "esp32s3");
+fn default_board_is_the_bare_module_with_the_s3_memory_defaults() {
+    let options = parse(&["esp32sim".into()], "esp32s3");
+    assert_eq!(options.board, "none");
     let machine = setup_s3(&options);
+    assert_eq!(machine.bus.board.name(), "none");
     assert_eq!(machine.bus.flash.len(), 8 << 20);
     assert_eq!(machine.bus.psram.len(), 2 << 20);
+    let options = parse(&["esp32sim".into(), "--flash-mb".into(), "16".into(), "--psram-mb".into(), "8".into()], "esp32s3");
+    let machine = setup_s3(&options);
+    assert_eq!(machine.bus.flash.len(), 16 << 20);
+    assert_eq!(machine.bus.psram.len(), 8 << 20);
+}
+
+#[test]
+fn imu_motion_reaches_the_custom_board() {
+    let args = |motion: bool| -> Vec<String> {
+        let mut a: Vec<String> = ["esp32sim", "--board", "custom", "--device", "0:0x6a:lsm6ds3"].map(String::from).to_vec();
+        if motion { a.extend(["--imu-motion".to_string(), "1".to_string()]); }
+        a
+    };
+    let o = parse(&args(true), "esp32s3");
+    assert_eq!(o.imu_motion, Some(1));
+    assert_eq!(setup_s3(&o).bus.board.imu_motion(), 1);
+    // without the flag the IMU stays at rest
+    assert_eq!(setup_s3(&parse(&args(false), "esp32s3")).bus.board.imu_motion(), 0);
 }
 
 #[test]
@@ -463,19 +477,6 @@ fn analog_scripts_reach_classic_adc_and_touch_registers() {
         assert_eq!(m.bus.read32(0x3ff4_8854).unwrap() & 0xffff, adc);
         assert_eq!(m.bus.read32(0x3ff4_8870).unwrap() >> 16, touch);
     }
-}
-
-#[test]
-fn imu_motion_reaches_the_s3_and_s31_imu_boards() {
-    let args = |board: &str| -> Vec<String> { ["esp32sim", "--board", board, "--imu-motion", "1"].map(String::from).to_vec() };
-    let o = parse(&args("waveshare-amoled18-v2"), "esp32s3");
-    assert_eq!(o.imu_motion, Some(1));
-    assert_eq!(setup_s3(&o).bus.board.imu_motion(), 1);
-    let o = parse(&args("mosaico"), "esp32s31");
-    assert_eq!(setup_s31(&o).bus.board.imu_motion(), 1);
-    // without the flag the IMU stays at rest
-    let o = parse(&["esp32sim", "--board", "mosaico"].map(String::from), "esp32s31");
-    assert_eq!(setup_s31(&o).bus.board.imu_motion(), 0);
 }
 
 #[test]

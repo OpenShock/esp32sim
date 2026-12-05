@@ -65,7 +65,7 @@ fn stub_symbols_take_precedence_over_hexadecimal_spelling() {
 
 #[test]
 fn board_aliases_route_to_the_canonical_chip() {
-    for (board, hz) in [("bare", 240e6), ("c3", 160e6), ("c6", 160e6), ("lcd147", 160e6), ("c6-lcd147", 160e6)] {
+    for (board, hz) in [("bare", 240e6), ("c3", 160e6), ("c6", 160e6), ("esp32c6", 160e6)] {
         // SAFETY: The name is readable and the handle is uniquely owned until deletion.
         unsafe {
             let e = esp32sim_new(board.as_ptr(), board.len(), 1, 0);

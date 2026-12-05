@@ -47,7 +47,7 @@ pub unsafe extern "C" fn esp32sim_wifi(e: *mut Emu, spec: *const u8, len: usize)
 /// The page's Network panel (`web/netmon.js`), as the CLI's `--web` gives it with `--wifi`: from
 /// now on every Ethernet frame the WiFi station sends and receives goes to the page as a binary
 /// message of type 5 (`[5][dir: 0 from the station, 1 to it][emulated µs, u64 le][frame]`), after
-/// one `{"t":"netmon","linktype":1}` text message. On the P4 the station is its co-processor's C6.
+/// one `{"t":"netmon","linktype":1}` text message.
 /// Before or after boot, after `esp32sim_wifi`; a second call changes nothing. Returns 0, or 1 for a
 /// chip without WiFi, with the reason on `host_log`.
 ///
@@ -126,28 +126,6 @@ pub unsafe extern "C" fn esp32sim_set_spi2_timing(e: *mut Emu, enabled: u32) -> 
     if e.booted { return 1; }
     let Some(m) = e.m.s3_mut() else { return 1 };
     m.bus.spi2_timing = enabled != 0;
-    0
-}
-
-/// Select the measured CO5300 TE waveform before boot. Returns 1 for other boards or after boot.
-///
-/// # Safety
-/// `e` must be a live exclusively borrowed emulator.
-#[no_mangle]
-pub unsafe extern "C" fn esp32sim_set_measured_te(e: *mut Emu, enabled: u32) -> u32 {
-    let e = unsafe { &mut *e };
-    if e.booted { return 1; }
-    let Some(m) = e.m.s3_mut() else { return 1 };
-    if m.bus.board.name() != "waveshare-amoled18-v2" { return 1; }
-    // A new board must keep the IMU motion selected before it.
-    let motion = m.bus.board.imu_motion();
-    m.bus.board = Box::new(if enabled != 0 {
-        esp32s3::board::WaveshareAmoled18V2::with_measured_te()
-    } else {
-        esp32s3::board::WaveshareAmoled18V2::new()
-    });
-    m.bus.board.set_imu_motion(motion);
-    m.bus.attach_board_devices();
     0
 }
 
@@ -395,44 +373,12 @@ pub unsafe extern "C" fn esp32sim_set_smooth_display(e: *mut Emu, on: u32) -> u3
 }
 
 #[cfg(test)]
-mod imu_motion_tests {
-    use super::*;
-    use crate::{esp32sim_delete, esp32sim_new, esp32sim_set_imu_motion};
-
-    fn status0(e: *mut Emu) -> u8 {
-        // SAFETY: the test owns the live emulator.
-        let m = unsafe { &mut *e }.m.s3_mut().unwrap();
-        let mut devices = m.bus.board.i2c_devices();
-        let (_, _, imu) = devices.iter_mut().find(|(_, addr, _)| *addr == 0x6b).unwrap();
-        imu.start(false); imu.write(0x2e); imu.start(true);
-        imu.read()
-    }
-
-    /// Both setter orders keep the scripted motion (the TE setter replaces the board).
-    #[test]
-    fn motion_survives_measured_te_in_either_order() {
-        let board = "waveshare-amoled18-v2";
-        for motion_first in [true, false] {
-            // SAFETY: a fresh emulator, exclusively owned and deleted here.
-            unsafe {
-                let e = esp32sim_new(board.as_ptr(), board.len(), 4, 2);
-                if motion_first { assert_eq!(esp32sim_set_imu_motion(e, 1), 0); }
-                assert_eq!(esp32sim_set_measured_te(e, 1), 0);
-                if !motion_first { assert_eq!(esp32sim_set_imu_motion(e, 1), 0); }
-                assert_eq!(status0(e), 3, "motion first: {motion_first}");
-                esp32sim_delete(e);
-            }
-        }
-    }
-}
-
-#[cfg(test)]
 mod wifi_nearby_tests {
     use super::*;
     use crate::machine::MachineKind;
     use crate::{esp32sim_delete, esp32sim_new};
 
-    /// The SSIDs around the access point of the chip with the radio (the C6 beside a P4).
+    /// The SSIDs around the access point of the chip with the radio .
     fn around(e: *mut Emu) -> Vec<String> {
         // SAFETY: the test owns the live emulator.
         let e = unsafe { &mut *e };
@@ -442,17 +388,15 @@ mod wifi_nearby_tests {
             MachineKind::C3(m) => ssids(&m.bus.periph.wifi.link),
             MachineKind::Esp32(m) => ssids(&m.bus.periph.wifi.link),
             MachineKind::C6(m) => ssids(&m.bus.periph.wifi_mac.link),
-            MachineKind::P4C6(m) => ssids(&m.c6.borrow().m.bus.periph.wifi_mac.link),
-            _ => panic!("no radio"),
         }
     }
 
     /// `esp32sim_wifi_nearby` on every chip with a radio: the option's specs, one per line, reach
     /// that chip's access point; its own SSID is left out; a refused list leaves the networks; a
-    /// new `esp32sim_wifi` starts with none; the P4 alone has no access point.
+    /// new `esp32sim_wifi` starts with none.
     #[test]
     fn wifi_nearby_reaches_the_access_point_of_every_chip_with_a_radio() {
-        for board in ["none", "c3", "esp32c6", "esp32", "esp32p4+c6", "esp32p4"] {
+        for board in ["none", "c3", "esp32c6", "esp32"] {
             // SAFETY: the board name is readable for the call; the emulator is deleted below.
             let e = unsafe { esp32sim_new(board.as_ptr(), board.len(), 4, 0) };
             assert!(!e.is_null(), "{board}");
@@ -461,13 +405,6 @@ mod wifi_nearby_tests {
             // SAFETY: as above.
             let wifi = |s: &str| unsafe { esp32sim_wifi(e, s.as_ptr(), s.len()) };
             assert_eq!(nearby(b"ssid=Home"), 1, "{board}: no access point yet");
-            if board == "esp32p4" {
-                assert_eq!(wifi("ssid=Jumperly"), 1, "the P4 has no radio");
-                assert_eq!(nearby(b"ssid=Home"), 1);
-                // SAFETY: the emulator is not used again.
-                unsafe { esp32sim_delete(e) };
-                continue;
-            }
             assert_eq!(wifi("ssid=Jumperly"), 0);
             assert_eq!(nearby(b"ssid=Home,chan=1,rssi=-60\r\nssid=Jumperly\n\n  ssid=Cafe,chan=11,rssi=-75,secure=0\n"), 0);
             assert_eq!(around(e), ["Home", "Cafe"], "{board}: the access point's own SSID is left out");
