@@ -21,8 +21,8 @@ fn help(chip: &str, code: i32) -> ! {
     eprintln!("  --rom F               the chip's mask ROM ELF; default: $ESP32SIM_ROM_DIR, then ~/.espressif/tools/esp-rom-elfs/*/");
     eprintln!("                        (Espressif's, not in the tarball: tools/fetch-rom-elfs.sh DIR downloads all of them)");
     eprintln!("  --board NAME          board model (default none, a bare module; S3: custom with --device;");
-    eprintln!("                        classic: esp32dev, esp32dev-loopback, or socket:PATH / tcp:HOST:PORT,");
-    eprintln!("                        a board in another process: docs/socket-board.md)");
+    eprintln!("                        classic: esp32dev, esp32dev-loopback; classic, S3, C6: socket:PATH or");
+    eprintln!("                        tcp:HOST:PORT, a board in another process: docs/socket-board.md)");
     eprintln!("  --device SPEC         (S3) with --board custom, wire one device onto the bare module; repeatable.");
     eprintln!("                        Each bus takes only its real wiring, the trailing field being the model:");
     eprintln!("                        I2C     BUS:ADDR:MODEL   ina226, amg8833, ms5611, ms5837, max30100, bmp180, bmp280, bmp388, bmp390, bma400, bmi160, bmi270, bmm150, qmc5883l, qmc5883p, lis2mdl, lsm303dlhc-accel, lsm303dlhc-mag, ft5x06, aht10, aht20, aht21, lsm6ds3, mpu6500, mpu6886, mpu9250, lis3dh, lis2dw12, sh1106, tcs34725, htu21d, sht21, si7021, max30102");
@@ -324,7 +324,11 @@ pub fn parse(args: &[String], default_chip: &str) -> Opts {
     if o.uart_tcp.is_some() && o.uart_tcp == o.uart1_tcp && !o.uart_tcp.as_deref().is_some_and(|a| a.ends_with(":0")) { usage_error("--uart-tcp and --uart1-tcp need different addresses"); }
     if let Some(spec) = socket_board::Endpoint::parse(&o.board) {
         if let Err(e) = spec { usage_error(&e); }
-        if o.chip != "esp32" { usage_error("--board socket:/tcp: only the classic ESP32 so far (--chip esp32)"); }
+        if !matches!(o.chip.as_str(), "esp32" | "s3" | "esp32s3" | "c6" | "esp32c6") { usage_error("--board socket:/tcp: the classic ESP32, the S3 and the C6 so far (--chip esp32, s3 or c6)"); }
+        // flags for a board model in the emulator: refused before the peer gets its `hello`
+        for (flag, on) in [("--imu-motion", o.imu_motion.is_some())] {
+            if on { usage_error(&format!("{flag}: needs a board model in the emulator, not --board socket:/tcp:")); }
+        }
     }
     if (o.ble_observe || o.ble_scan) && !o.ble_full { usage_error("BLE central/observer use requires --ble full"); }
     if o.ble_full && o.ble { usage_error("--ble full and --ble are mutually exclusive"); }
@@ -375,7 +379,10 @@ fn setup_s3(o: &Opts) -> esp32s3::Machine {
         m.bus.board = Box::new(board);
     } else {
         if !o.devices.is_empty() { usage_error("--device requires --board custom"); }
-        m.bus.board = esp32s3::board::make_board(&o.board).unwrap_or_else(|| { eprintln!("unknown board '{}' (none, custom)", o.board); std::process::exit(2) });
+        m.bus.board = match socket_board::Endpoint::parse(&o.board) {
+            Some(endpoint) => socket_board::<esp32s3::S3>(endpoint),
+            None => esp32s3::board::make_board(&o.board).unwrap_or_else(|| { eprintln!("unknown board '{}' (none, custom, socket:PATH, tcp:HOST:PORT)", o.board); std::process::exit(2) }),
+        };
     }
     m.bus.spi2_timing = o.spi2_timing;
     m.bus.attach_board_devices();
@@ -527,17 +534,26 @@ fn setup_c3(o: &Opts) -> esp32c3::Machine {
     m
 }
 
+/// `--board socket:` / `tcp:` on chip `S`: connected, with the `hello` exchanged, or the run ends
+/// here naming the peer; a peer failure later ends the run too.
+fn socket_board<S: Soc>(endpoint: Result<socket_board::Endpoint, String>) -> esp_soc::Board {
+    let endpoint = endpoint.unwrap_or_else(|e| usage_error(&e));
+    let b = socket_board::SocketBoard::connect(&endpoint, S::NAME, S::CPU_HZ).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) });
+    Box::new(b.exit_on_failure())
+}
+
 fn setup_esp32(o: &Opts) -> esp32::Machine {
     let mut m = esp32::machine(o.mac.unwrap_or([0x24, 0x6f, 0x28, 0x00, 0x11, 0x22]), o.flash_mb.unwrap_or(4) << 20);
     m.bus.set_flash_size(o.flash_mb.unwrap_or(4) << 20);
+    // refused before the board is made: a socket board would already have its peer's `hello`
+    for (flag, on) in [("--flash-octal", o.flash_octal), ("--efuse-regs", o.efuse_regs.is_some()), ("--regs-init", o.regs_init.is_some()), ("--regstat", o.regstat.is_some())] {
+        if on { eprintln!("{} is not available on the classic ESP32", flag); std::process::exit(2); }
+    }
+    if o.psram_mb.is_some_and(|mb| !matches!(mb, 0 | 4)) { usage_error("--psram-mb: classic ESP32 supports only 0 or 4 MiB"); }
     if !o.debug.is_empty() { let mut f = esp_soc::DebugFlags::from_env(); for d in &o.debug { f.parse(d); } m.set_debug(&f); }
     let board = o.board.as_str();
     m.bus.board = match socket_board::Endpoint::parse(board) {
-        Some(endpoint) => {
-            let endpoint = endpoint.unwrap_or_else(|e| usage_error(&e));
-            let b = socket_board::SocketBoard::connect(&endpoint, "esp32", <esp32::Esp32 as Soc>::CPU_HZ).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) });
-            Box::new(b.exit_on_failure())
-        }
+        Some(endpoint) => socket_board::<esp32::Esp32>(endpoint),
         None => esp32::board::make_board(board).unwrap_or_else(|| usage_error(&format!("unknown classic ESP32 board '{board}' (none, bare, esp32dev, esp32dev-loopback, socket:PATH, tcp:HOST:PORT)"))),
     };
     m.bus.attach_board_devices();
@@ -545,29 +561,27 @@ fn setup_esp32(o: &Opts) -> esp32::Machine {
     if !o.wifi.is_empty() { attach_wifi(&mut m.bus, o, net_log); }
     attach_wifi_station(&mut m.bus, o, net_log);
     attach_nearby_networks(&mut m.bus.periph.wifi.link, o);
-    if let Some(mb) = o.psram_mb {
-        if !matches!(mb, 0 | 4) { usage_error("--psram-mb: classic ESP32 supports only 0 or 4 MiB"); }
-        m.bus.set_psram_size(mb << 20).unwrap_or_else(|e| usage_error(&e));
-    }
-    for (flag, on) in [("--flash-octal", o.flash_octal), ("--efuse-regs", o.efuse_regs.is_some()), ("--regs-init", o.regs_init.is_some()), ("--regstat", o.regstat.is_some())] {
-        if on { eprintln!("{} is not available on the classic ESP32", flag); std::process::exit(2); }
-    }
+    if let Some(mb) = o.psram_mb { m.bus.set_psram_size(mb << 20).unwrap_or_else(|e| usage_error(&e)); }
     m
 }
 
 fn setup_c6(o: &Opts) -> esp32c6::Machine {
     let mut m = esp32c6::machine(o.mac.unwrap_or([0xdc, 0x1e, 0xd5, 0x6e, 0x8c, 0xdc]), o.flash_mb.unwrap_or(4) << 20);
     m.bus.set_flash_size(o.flash_mb.unwrap_or(4) << 20);   // the JEDEC capacity follows the size
+    // refused before the board is made: a socket board would already have its peer's `hello`
+    for (flag, on) in [("--psram-mb", o.psram_mb.is_some()), ("--flash-octal", o.flash_octal), ("--efuse-regs", o.efuse_regs.is_some()), ("--regs-init", o.regs_init.is_some()), ("--regstat", o.regstat.is_some())] {
+        if on { eprintln!("{} is not available on the C6", flag); std::process::exit(2); }
+    }
     if !o.debug.is_empty() { let mut f = esp_soc::DebugFlags::from_env(); for d in &o.debug { f.parse(d); } m.set_debug(&f); }
-    match esp32c6::board::make_board(&o.board) { Some(b) => m.bus.board = b, None => { eprintln!("--board {}: only none on the C6", o.board); std::process::exit(2) } }
+    m.bus.board = match socket_board::Endpoint::parse(&o.board) {
+        Some(endpoint) => socket_board::<esp32c6::C6>(endpoint),
+        None => esp32c6::board::make_board(&o.board).unwrap_or_else(|| { eprintln!("--board {}: none, socket:PATH or tcp:HOST:PORT on the C6", o.board); std::process::exit(2) }),
+    };
     m.bus.attach_board_devices();
     let net_log = m.bus.debug.has("net");
     if !o.wifi.is_empty() { attach_wifi(&mut m.bus, o, net_log); }
     attach_wifi_station(&mut m.bus, o, net_log);
     attach_nearby_networks(&mut m.bus.periph.wifi_mac.link, o);
-    for (flag, on) in [("--psram-mb", o.psram_mb.is_some()), ("--flash-octal", o.flash_octal), ("--efuse-regs", o.efuse_regs.is_some()), ("--regs-init", o.regs_init.is_some()), ("--regstat", o.regstat.is_some())] {
-        if on { eprintln!("{} is not available on the C6", flag); std::process::exit(2); }
-    }
     m
 }
 

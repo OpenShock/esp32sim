@@ -73,6 +73,7 @@ jobs:
           node tools/worker-pacing-test.mjs
           node tools/worker-channel-test.mjs
           node --test tools/touch-input-test.mjs
+          node --test tools/gpio-trace-ui-test.mjs
       - name: WASM build policy tests
         run: node --test tools/wasm-build-policy.test.mjs
       - name: Differential tests for generated WASM blocks
